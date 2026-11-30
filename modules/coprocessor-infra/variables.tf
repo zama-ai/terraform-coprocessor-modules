@@ -122,6 +122,45 @@ variable "tx_sender_create_service_account" {
 }
 
 # ******************************************************
+# sns-worker IRSA
+# ******************************************************
+variable "enable_sns_worker_irsa" {
+  type        = bool
+  description = "Whether to create the sns-worker IRSA role + ServiceAccount (coprocessor bucket S3 access, kms:Sign/GetPublicKey on a possibly cross-account KMS key)"
+  default     = false
+}
+
+variable "sns_worker_kms_key_arn" {
+  type        = string
+  description = "ARN of the KMS key the sns-worker role is granted Sign/GetPublicKey on. Required when enable_sns_worker_irsa is true."
+  default     = null
+}
+
+variable "sns_worker_role_name" {
+  type        = string
+  description = "Name of the IAM role for sns-worker. For a cross-account key, must match the principal authorized in the key policy."
+  default     = "sns-worker-coprocessor"
+}
+
+variable "sns_worker_namespace" {
+  type        = string
+  description = "Kubernetes namespace of the sns-worker ServiceAccount"
+  default     = "coproc"
+}
+
+variable "sns_worker_service_account_name" {
+  type        = string
+  description = "Name of the sns-worker Kubernetes ServiceAccount"
+  default     = "sns-worker"
+}
+
+variable "sns_worker_create_service_account" {
+  type        = bool
+  description = "Whether this module should create the sns-worker ServiceAccount (false if it is managed elsewhere)"
+  default     = true
+}
+
+# ******************************************************
 # S3 bucket
 # ******************************************************
 variable "bucket_prefix" {

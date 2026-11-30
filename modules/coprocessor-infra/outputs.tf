@@ -32,6 +32,18 @@ output "tx_sender_irsa_summary" {
   } : null
 }
 
+# sns-worker IRSA Information
+output "sns_worker_irsa_summary" {
+  description = "Summary of the sns-worker IRSA role and ServiceAccount"
+  value = var.enable_sns_worker_irsa ? {
+    role_name                 = module.iam_assumable_role_sns_worker[0].iam_role_name
+    role_arn                  = module.iam_assumable_role_sns_worker[0].iam_role_arn
+    service_account_name      = var.sns_worker_service_account_name
+    service_account_namespace = var.sns_worker_namespace
+    service_account_created   = var.sns_worker_create_service_account
+  } : null
+}
+
 # RDS Information
 output "rds_summary" {
   description = "Aggregated RDS database information"
