@@ -1652,3 +1652,150 @@ run "externalname_only_creates_nothing_else" {
     error_message = "An ExternalName-only deployment must create nothing but the Service."
   }
 }
+
+# =============================================================================
+#  ElastiCache IAM authentication (elasticache:Connect)
+# =============================================================================
+
+run "elasticache_connect_is_not_granted_by_default" {
+  command = plan
+
+  variables {
+    s3_bucket_arns                    = { coprocessor = "arn:aws:s3:::acme-testnet-coprocessor" }
+    elasticache_replication_group_arn = "arn:aws:elasticache:eu-west-1:123456789012:replicationgroup:acme-testnet-redis"
+    elasticache_iam_user_arn          = "arn:aws:elasticache:eu-west-1:123456789012:user:acme-testnet-redis-iam"
+    k8s = {
+      enabled = true
+      service_accounts = {
+        coprocessor = { enabled = true }
+        sns_worker  = { enabled = false }
+        db_admin    = { enabled = false }
+        tx_sender   = { enabled = false }
+      }
+      storage_classes = {
+        gp3 = { enabled = false }
+      }
+      namespaces = { coproc = {} }
+    }
+  }
+
+  # Only the S3 statement — passing the ARNs in must not be enough on its own.
+  assert {
+    condition     = length(data.aws_iam_policy_document.service_account["coprocessor"].statement) == 1
+    error_message = "elasticache:Connect must not be granted unless the service account opts in via elasticache_access."
+  }
+}
+
+run "elasticache_connect_is_granted_when_enabled" {
+  command = plan
+
+  variables {
+    s3_bucket_arns                    = { coprocessor = "arn:aws:s3:::acme-testnet-coprocessor" }
+    elasticache_replication_group_arn = "arn:aws:elasticache:eu-west-1:123456789012:replicationgroup:acme-testnet-redis"
+    elasticache_iam_user_arn          = "arn:aws:elasticache:eu-west-1:123456789012:user:acme-testnet-redis-iam"
+    k8s = {
+      enabled = true
+      service_accounts = {
+        coprocessor = { enabled = true, elasticache_access = true }
+        sns_worker  = { enabled = false }
+        db_admin    = { enabled = false }
+        tx_sender   = { enabled = false }
+      }
+      storage_classes = {
+        gp3 = { enabled = false }
+      }
+      namespaces = { coproc = {} }
+    }
+  }
+
+  assert {
+    condition     = length(data.aws_iam_policy_document.service_account["coprocessor"].statement) == 2
+    error_message = "coprocessor policy must hold the S3 statement plus the elasticache:Connect statement."
+  }
+
+  assert {
+    condition = (
+      data.aws_iam_policy_document.service_account["coprocessor"].statement[1].actions ==
+      toset(["elasticache:Connect"])
+    )
+    error_message = "The ElastiCache statement must grant exactly elasticache:Connect."
+  }
+
+  # elasticache:Connect is authorised against the replication group *and* the
+  # user; either one alone is not a usable grant.
+  assert {
+    condition = data.aws_iam_policy_document.service_account["coprocessor"].statement[1].resources == toset([
+      "arn:aws:elasticache:eu-west-1:123456789012:replicationgroup:acme-testnet-redis",
+      "arn:aws:elasticache:eu-west-1:123456789012:user:acme-testnet-redis-iam",
+    ])
+    error_message = "elasticache:Connect must be granted on both the replication group ARN and the user ARN."
+  }
+}
+
+run "elasticache_access_requires_both_arns" {
+  command = plan
+
+  variables {
+    s3_bucket_arns                    = { coprocessor = "arn:aws:s3:::acme-testnet-coprocessor" }
+    elasticache_replication_group_arn = "arn:aws:elasticache:eu-west-1:123456789012:replicationgroup:acme-testnet-redis"
+    k8s = {
+      enabled = true
+      service_accounts = {
+        coprocessor = { enabled = true, elasticache_access = true }
+        sns_worker  = { enabled = false }
+        db_admin    = { enabled = false }
+        tx_sender   = { enabled = false }
+      }
+      storage_classes = {
+        gp3 = { enabled = false }
+      }
+      namespaces = { coproc = {} }
+    }
+  }
+
+  # A half-populated grant would be silently useless, so fail the plan instead.
+  expect_failures = [
+    resource.aws_iam_policy.service_account,
+  ]
+}
+
+run "elasticache_connect_is_available_to_extra_service_accounts" {
+  command = plan
+
+  variables {
+    elasticache_replication_group_arn = "arn:aws:elasticache:eu-west-1:123456789012:replicationgroup:acme-testnet-redis"
+    elasticache_iam_user_arn          = "arn:aws:elasticache:eu-west-1:123456789012:user:acme-testnet-redis-iam"
+    k8s = {
+      enabled = true
+      service_accounts = {
+        sns_worker = { enabled = false }
+        db_admin   = { enabled = false }
+        tx_sender  = { enabled = false }
+        extra = {
+          listener = {
+            name               = "listener"
+            namespace          = "eth-blockchain"
+            elasticache_access = true
+          }
+        }
+      }
+      storage_classes = {
+        gp3 = { enabled = false }
+      }
+      namespaces = { eth-blockchain = {} }
+    }
+  }
+
+  assert {
+    condition     = length(data.aws_iam_policy_document.service_account["listener"].statement) == 1
+    error_message = "An extra service account opting into elasticache_access must get exactly the Connect statement."
+  }
+
+  assert {
+    condition = (
+      data.aws_iam_policy_document.service_account["listener"].statement[0].actions ==
+      toset(["elasticache:Connect"])
+    )
+    error_message = "The extra service account statement must grant elasticache:Connect."
+  }
+}

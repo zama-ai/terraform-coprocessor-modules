@@ -291,6 +291,45 @@ run "elasticache_multi_az_requires_failover" {
   expect_failures = [var.elasticache]
 }
 
+# The user ARN reaching k8s-coprocessor-deps is an unknown module output at plan
+# time. The Connect statement's dynamic block and the elasticache_access
+# precondition both need it to be known non-null, so plan the whole wiring.
+run "elasticache_iam_auth_grants_connect_through_the_root_module" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled                    = true
+      transit_encryption_enabled = true
+      iam_auth                   = { enabled = true }
+    }
+    kubernetes_provider = {
+      host                   = "https://byoc.example.com"
+      cluster_ca_certificate = "dGVzdA=="
+      cluster_name           = "byoc-cluster"
+      oidc_provider_arn      = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLED539D4633E53DE1B716D3041E"
+    }
+    k8s_coprocessor_deps = {
+      enabled = true
+      service_accounts = {
+        coprocessor = { enabled = true, elasticache_access = true }
+      }
+    }
+  }
+
+  assert {
+    condition     = output.elasticache_iam_user_name == "acme-mainnet-redis-iam"
+    error_message = "The root module must publish the IAM user name clients authenticate as."
+  }
+
+  # Reaching this assert at all proves the plan resolved the dynamic block and
+  # the precondition; the statement content is covered by the module's tests.
+  assert {
+    condition     = module.k8s_coprocessor_deps.iam_role_names["coprocessor"] == "coprocessor-acme-mainnet"
+    error_message = "The coprocessor IRSA role carrying elasticache:Connect must be planned."
+  }
+}
+
 run "elasticache_k8s_service_disabled_by_default" {
   command = plan
 

@@ -46,6 +46,18 @@ variable "kms_key_arn" {
   default     = null
 }
 
+variable "elasticache_replication_group_arn" {
+  description = "ARN of the ElastiCache replication group from the elasticache module. Required, together with elasticache_iam_user_arn, when any service account sets elasticache_access = true."
+  type        = string
+  default     = null
+}
+
+variable "elasticache_iam_user_arn" {
+  description = "ARN of the IAM-authenticated ElastiCache user from the elasticache module. Granted alongside elasticache_replication_group_arn: elasticache:Connect is authorised against both the replication group and the user being authenticated as. Null when elasticache.iam_auth is disabled."
+  type        = string
+  default     = null
+}
+
 variable "rds_client_security_group_id" {
   description = "ID of the rds-client security group from the rds module. Required when k8s.security_group_policies.rds_client.enabled = true; used as the groupIds value in the SecurityGroupPolicy resources that label pods for RDS access."
   type        = string
@@ -93,6 +105,10 @@ variable "k8s" {
         enabled = optional(bool, false)
         # Key in var.s3_bucket_arns to grant access to.
         s3_bucket_key = optional(string, "coprocessor")
+        # Grant elasticache:Connect so the pod authenticates to ElastiCache with
+        # an IAM token rather than a password. Requires the elasticache module's
+        # iam_auth to be enabled so the user ARN exists.
+        elasticache_access = optional(bool, false)
       }), {})
 
       # sns_worker: IRSA role with ciphertext bucket read/write access.
@@ -137,6 +153,7 @@ variable "k8s" {
         })), {})
         rds_master_secret_access = optional(bool, false)
         kms_key_access           = optional(bool, false)
+        elasticache_access       = optional(bool, false)
         iam_policy_statements = optional(list(object({
           sid       = optional(string, "")
           effect    = string

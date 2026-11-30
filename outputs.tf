@@ -228,3 +228,18 @@ output "elasticache_k8s_service_fqdns" {
   description = "In-cluster DNS names of the ElastiCache ExternalName Services, keyed by namespace. Empty map when elasticache.k8s_service.enabled = false."
   value       = module.elasticache.k8s_service_fqdns
 }
+
+output "elasticache_iam_user_name" {
+  description = "Name of the IAM-authenticated ElastiCache user. Clients pass this as the username alongside a token minted from their IAM role. Null when elasticache.iam_auth.enabled = false."
+  value       = module.elasticache.iam_user_name
+}
+
+output "elasticache_iam_user_arn" {
+  description = "ARN of the IAM-authenticated ElastiCache user, for elasticache:Connect grants outside this stack. Null when elasticache.iam_auth.enabled = false."
+  value       = module.elasticache.iam_user_arn
+}
+
+output "elasticache_iam_user_group_id" {
+  description = "ID of the ElastiCache user group attached to the replication group, whether created here or reused. Null when elasticache.iam_auth.enabled = false."
+  value       = module.elasticache.iam_user_group_id
+}

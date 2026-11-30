@@ -843,3 +843,387 @@ run "k8s_service_with_every_namespace_disabled_fails_validation" {
 
   expect_failures = [var.elasticache]
 }
+
+# =============================================================================
+#  RBAC / IAM authentication
+# =============================================================================
+
+run "iam_auth_disabled_by_default" {
+  command = plan
+
+  variables {
+    elasticache = { enabled = true }
+  }
+
+  assert {
+    condition     = length(module.user_group) == 0
+    error_message = "No user group must be created when iam_auth.enabled is left at its default."
+  }
+
+  # local.iam_auth_user_group is what feeds user_group_ids on the replication
+  # group; null keeps an existing cluster off RBAC entirely.
+  assert {
+    condition     = local.iam_auth_user_group == null
+    error_message = "No user group must be attached to the replication group by default."
+  }
+
+  assert {
+    condition     = length(terraform_data.iam_auth_user_group) == 0
+    error_message = "The user group gate must not exist when iam_auth is disabled."
+  }
+}
+
+run "iam_auth_disabled_outputs_all_null" {
+  command = apply
+
+  variables {
+    elasticache = { enabled = false }
+  }
+
+  assert {
+    condition     = output.iam_user_name == null
+    error_message = "iam_user_name must be null when iam_auth is disabled."
+  }
+
+  assert {
+    condition     = output.iam_user_arn == null
+    error_message = "iam_user_arn must be null when iam_auth is disabled."
+  }
+
+  assert {
+    condition     = output.iam_user_group_id == null
+    error_message = "iam_user_group_id must be null when iam_auth is disabled."
+  }
+}
+
+run "iam_auth_creates_an_iam_authenticated_user" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled  = true
+      iam_auth = { enabled = true }
+    }
+  }
+
+  assert {
+    condition     = length(module.user_group) == 1
+    error_message = "A user group must be created when iam_auth.enabled = true."
+  }
+
+  assert {
+    condition     = module.user_group[0].users["acme-mainnet-redis-iam"].authentication_mode[0].type == "iam"
+    error_message = "The ElastiCache user must authenticate via IAM."
+  }
+
+  assert {
+    condition = (
+      module.user_group[0].users["acme-mainnet-redis-iam"].user_id ==
+      module.user_group[0].users["acme-mainnet-redis-iam"].user_name
+    )
+    error_message = "ElastiCache requires user_id == user_name for IAM-authenticated users."
+  }
+
+  # The module's default engine is valkey: RBAC objects must still be Redis.
+  assert {
+    condition     = module.user_group[0].users["acme-mainnet-redis-iam"].engine == "redis"
+    error_message = "RBAC users must use the Redis engine, also on Valkey replication groups."
+  }
+
+  assert {
+    condition     = module.user_group[0].users["acme-mainnet-redis-iam"].passwords == null
+    error_message = "An IAM-authenticated user must not carry a password."
+  }
+
+  assert {
+    condition     = module.user_group[0].users["acme-mainnet-redis-iam"].access_string == "on ~* &* +@all"
+    error_message = "The IAM user must default to the unrestricted access clients hold today."
+  }
+
+  assert {
+    condition     = local.iam_auth_default_access == "on ~* &* +@all"
+    error_message = "default_user.access must default to open so existing clients keep working."
+  }
+}
+
+run "iam_auth_default_user_can_be_disabled" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled  = true
+      iam_auth = { enabled = true, default_user = { access = "disabled" } }
+    }
+  }
+
+  assert {
+    condition     = local.iam_auth_default_access == "off -@all"
+    error_message = "default_user.access = disabled must turn the default user off."
+  }
+}
+
+run "iam_auth_rejects_an_unknown_default_user_access" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled  = true
+      iam_auth = { enabled = true, default_user = { access = "on ~* +@read" } }
+    }
+  }
+
+  expect_failures = [var.elasticache]
+}
+
+run "iam_auth_attaches_a_group_to_the_replication_group" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled  = true
+      iam_auth = { enabled = true }
+    }
+  }
+
+  assert {
+    condition     = local.iam_auth_user_group != null
+    error_message = "A user group must be attached to the replication group when iam_auth.enabled = true."
+  }
+
+  assert {
+    condition     = length(terraform_data.iam_auth_user_group) == 1
+    error_message = "The group ID must reach the replication group through the terraform_data gate."
+  }
+}
+
+run "iam_auth_names_are_derived_from_the_replication_group" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled  = true
+      iam_auth = { enabled = true }
+    }
+  }
+
+  assert {
+    condition     = local.iam_auth_user_group_id == "acme-mainnet-redis-users"
+    error_message = "The user group ID must default to {replication_group_id}-users."
+  }
+
+  assert {
+    condition     = local.iam_auth_user_name == "acme-mainnet-redis-iam"
+    error_message = "The IAM user name must default to {replication_group_id}-iam."
+  }
+
+  assert {
+    condition     = local.iam_auth_default_user_id == "acme-mainnet-redis-default"
+    error_message = "The default user ID must default to {replication_group_id}-default."
+  }
+}
+
+run "iam_auth_names_stay_distinct_within_40_chars_at_39" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled = true
+      # 39 chars: the default user's cut lands right after a hyphen.
+      replication_group_id = "acme-mainnet-coprocessor-valkey-primary"
+      iam_auth             = { enabled = true }
+    }
+  }
+
+  assert {
+    condition = (
+      local.iam_auth_user_group_id == "acme-mainnet-coprocessor-valkey-pr-users" &&
+      local.iam_auth_user_name == "acme-mainnet-coprocessor-valkey-prim-iam" &&
+      local.iam_auth_default_user_id == "acme-mainnet-coprocessor-valkey-default"
+    )
+    error_message = "Long IDs must be shortened before the suffix is appended, dropping any trailing hyphen."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in [local.iam_auth_user_group_id, local.iam_auth_user_name, local.iam_auth_default_user_id] :
+      length(name) <= 40 && !endswith(name, "-")
+    ])
+    error_message = "Derived ElastiCache names must be capped at 40 characters and must not end with a hyphen."
+  }
+
+  assert {
+    condition     = length(distinct([local.iam_auth_user_group_id, local.iam_auth_user_name, local.iam_auth_default_user_id])) == 3
+    error_message = "The group, IAM user and default user names must never collide."
+  }
+}
+
+run "iam_auth_names_stay_distinct_within_40_chars_at_40" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled              = true
+      replication_group_id = "acme-mainnet-coprocessor-valkey-primary1"
+      iam_auth             = { enabled = true }
+    }
+  }
+
+  assert {
+    condition = alltrue([
+      for name in [local.iam_auth_user_group_id, local.iam_auth_user_name, local.iam_auth_default_user_id] :
+      length(name) <= 40 && !endswith(name, "-")
+    ])
+    error_message = "Derived ElastiCache names must be capped at 40 characters and must not end with a hyphen."
+  }
+
+  assert {
+    condition     = length(distinct([local.iam_auth_user_group_id, local.iam_auth_user_name, local.iam_auth_default_user_id])) == 3
+    error_message = "The group, IAM user and default user names must never collide."
+  }
+}
+
+run "iam_auth_names_can_be_overridden" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled = true
+      iam_auth = {
+        enabled       = true
+        user_group_id = "custom-group"
+        user_name     = "custom-user"
+        access_string = "on ~coproc:* +@read +@write"
+        default_user  = { user_id = "custom-default" }
+      }
+    }
+  }
+
+  assert {
+    condition     = local.iam_auth_user_group_id == "custom-group"
+    error_message = "iam_auth.user_group_id must override the derived group ID."
+  }
+
+  assert {
+    condition     = local.iam_auth_default_user_id == "custom-default"
+    error_message = "iam_auth.default_user.user_id must override the derived default user ID."
+  }
+
+  assert {
+    condition     = module.user_group[0].users["custom-user"].access_string == "on ~coproc:* +@read +@write"
+    error_message = "iam_auth.access_string must drive the IAM user ACL."
+  }
+}
+
+run "iam_auth_reuses_an_existing_group" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled = true
+      iam_auth = {
+        enabled                = true
+        existing_user_group_id = "shared-user-group"
+      }
+    }
+  }
+
+  # group_id / default_user_arn are try()-wrapped in the upstream submodule, so
+  # they are null exactly when the group and its default user are not created.
+  assert {
+    condition     = module.user_group[0].group_id == null
+    error_message = "No group must be created when existing_user_group_id is set."
+  }
+
+  assert {
+    condition     = module.user_group[0].default_user_arn == null
+    error_message = "The default user belongs to the reused group and must not be managed here."
+  }
+
+  assert {
+    condition     = length(module.user_group[0].users) == 1
+    error_message = "The IAM user must still be created when reusing an existing group."
+  }
+
+  assert {
+    condition     = local.iam_auth_user_group == "shared-user-group"
+    error_message = "The reused group must be the one attached to the replication group."
+  }
+
+  assert {
+    condition     = terraform_data.iam_auth_user_group[0].input == "shared-user-group"
+    error_message = "A reused group must also wait for the IAM user's association before being attached."
+  }
+}
+
+run "iam_auth_requires_elasticache_enabled" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled  = false
+      iam_auth = { enabled = true }
+    }
+  }
+
+  expect_failures = [var.elasticache]
+}
+
+run "iam_auth_requires_transit_encryption" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled                    = true
+      transit_encryption_enabled = false
+      iam_auth                   = { enabled = true }
+    }
+  }
+
+  expect_failures = [var.elasticache]
+}
+
+run "iam_auth_rejects_auth_token" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled    = true
+      auth_token = "some-secret-token-value"
+      iam_auth   = { enabled = true }
+    }
+  }
+
+  expect_failures = [var.elasticache]
+}
+
+run "iam_auth_rejects_an_engine_version_below_7_2" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled        = true
+      engine         = "valkey"
+      engine_version = "7.0"
+      iam_auth       = { enabled = true }
+    }
+  }
+
+  expect_failures = [var.elasticache]
+}
+
+run "iam_auth_rejects_both_group_ids" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled = true
+      iam_auth = {
+        enabled                = true
+        existing_user_group_id = "shared-user-group"
+        user_group_id          = "custom-group"
+      }
+    }
+  }
+
+  expect_failures = [var.elasticache]
+}

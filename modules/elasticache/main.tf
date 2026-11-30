@@ -52,6 +52,22 @@ locals {
   engine_major_version   = floor(tonumber(var.elasticache.engine_version))
   parameter_group_family = "${var.elasticache.engine}${local.engine_major_version}"
 
+  # RBAC / IAM authentication. Names are capped at 40 characters by ElastiCache.
+  # The replication group ID is shortened *before* the suffix is appended, so a
+  # long ID can never cut the suffixes off and make the three names collide.
+  iam_auth_enabled         = var.elasticache.enabled && var.elasticache.iam_auth.enabled
+  iam_auth_user_group_id   = coalesce(var.elasticache.iam_auth.user_group_id, "${replace(substr(local.replication_group_id, 0, 34), "/-+$/", "")}-users")
+  iam_auth_user_name       = coalesce(var.elasticache.iam_auth.user_name, "${replace(substr(local.replication_group_id, 0, 36), "/-+$/", "")}-iam")
+  iam_auth_default_user_id = coalesce(var.elasticache.iam_auth.default_user.user_id, "${replace(substr(local.replication_group_id, 0, 32), "/-+$/", "")}-default")
+  iam_auth_default_access  = var.elasticache.iam_auth.default_user.access == "disabled" ? "off -@all" : "on ~* &* +@all"
+
+  # Group attached to the replication group: the reused one when given, otherwise
+  # the one created below.
+  iam_auth_user_group = local.iam_auth_enabled ? coalesce(
+    var.elasticache.iam_auth.existing_user_group_id,
+    one(module.user_group[*].group_id),
+  ) : null
+
   # Build one ingress rule per CIDR (upstream module uses aws_vpc_security_group_ingress_rule which requires cidr_ipv4)
   all_allowed_cidrs = concat(local.private_subnet_cidr_blocks, var.elasticache.additional_allowed_cidr_blocks)
   security_group_rules = {
@@ -97,6 +113,9 @@ module "elasticache" {
   # Auth (stored in state until AWS provider supports auth_token_wo)
   auth_token = var.elasticache.auth_token
 
+  # RBAC. Adding or removing a user group is an in-place modify, never a replacement.
+  user_group_ids = local.iam_auth_enabled ? [terraform_data.iam_auth_user_group[0].output] : null
+
   # Maintenance & backups
   maintenance_window       = var.elasticache.maintenance_window
   snapshot_retention_limit = var.elasticache.snapshot_retention_limit
@@ -122,4 +141,71 @@ module "elasticache" {
 
   # Disable CloudWatch log delivery to avoid mock provider issues in tests
   log_delivery_configuration = {}
+}
+
+# ***************************************
+#  RBAC user group with an IAM-authenticated user
+#
+#  The user carries authentication_mode.type = "iam", so a client authenticates
+#  by presenting its user name plus a token signed with the caller's AWS
+#  credentials -- for pods, the IRSA role on their service account. No password
+#  is generated, stored in state, or published as a Kubernetes Secret.
+#
+#  ElastiCache requires user_name == user_id in IAM mode, hence the single name.
+#
+#  When existing_user_group_id is set the group and its default user belong to
+#  someone else: only the user and its association are created here. Otherwise a
+#  group is created, which forces a "default" user to exist alongside -- that
+#  user is what unauthenticated clients resolve to. default_user.access = "open"
+#  keeps today's unrestricted access while clients migrate; "disabled" locks it.
+#
+#  Users and group always use the Redis engine: a Redis-engine user group can be
+#  attached to Redis OSS and Valkey replication groups alike, and it keeps the
+#  same no-password "default" user on both.
+# ***************************************
+module "user_group" {
+  count = local.iam_auth_enabled ? 1 : 0
+
+  source  = "terraform-aws-modules/elasticache/aws//modules/user-group"
+  version = "~> 1.0"
+
+  create_group        = var.elasticache.iam_auth.existing_user_group_id == null
+  create_default_user = var.elasticache.iam_auth.existing_user_group_id == null
+
+  engine        = "redis"
+  user_group_id = local.iam_auth_user_group_id
+
+  default_user = {
+    user_id             = local.iam_auth_default_user_id
+    engine              = "redis"
+    access_string       = local.iam_auth_default_access
+    authentication_mode = { type = "no-password-required" }
+  }
+
+  users = {
+    (local.iam_auth_user_name) = {
+      user_id             = local.iam_auth_user_name
+      user_name           = local.iam_auth_user_name
+      engine              = "redis"
+      access_string       = var.elasticache.iam_auth.access_string
+      authentication_mode = { type = "iam" }
+
+      # Only read when create_group = false; otherwise the association targets
+      # the group created above.
+      user_group_id = var.elasticache.iam_auth.existing_user_group_id
+    }
+  }
+}
+
+# The submodule's group_id output does not wait for the IAM user to join the
+# group, and a reused group ID is a literal with no dependency at all. Routing
+# the ID through this resource holds the ModifyReplicationGroup call until every
+# user, the group and the association exist -- and, on disable, keeps the group
+# alive until the replication group has dropped it.
+resource "terraform_data" "iam_auth_user_group" {
+  count = local.iam_auth_enabled ? 1 : 0
+
+  input = local.iam_auth_user_group
+
+  depends_on = [module.user_group]
 }

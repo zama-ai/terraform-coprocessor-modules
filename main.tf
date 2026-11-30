@@ -278,6 +278,8 @@ module "k8s_coprocessor_deps" {
   s3_bucket_arns                        = module.s3.bucket_arns
   s3_bucket_names                       = module.s3.bucket_names
   kms_key_arn                           = module.kms.key_arn
+  elasticache_replication_group_arn     = module.elasticache.replication_group_arn
+  elasticache_iam_user_arn              = module.elasticache.iam_user_arn
 
   k8s = local.k8s_config
 
