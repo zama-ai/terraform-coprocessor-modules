@@ -466,6 +466,9 @@ variable "elasticache" {
       name  = string
       value = string
     })), [])
+    # null keeps the upstream default. AWS can't change a parameter group's
+    # description in place, so set it to the existing one when importing a group.
+    parameter_group_description = optional(string, null)
 
     # Security group
     additional_allowed_cidr_blocks = optional(list(string), [])
