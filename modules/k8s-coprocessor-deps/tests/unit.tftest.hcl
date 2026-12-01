@@ -1759,6 +1759,9 @@ run "elasticache_access_requires_both_arns" {
   ]
 }
 
+# The listener and the host-listener consumer can run as different service
+# accounts, possibly in different namespaces. Each gets its own role, and every
+# role is granted Connect on the same replication group and IAM user.
 run "elasticache_connect_is_available_to_extra_service_accounts" {
   command = plan
 
@@ -1773,8 +1776,13 @@ run "elasticache_connect_is_available_to_extra_service_accounts" {
         tx_sender  = { enabled = false }
         extra = {
           listener = {
-            name               = "listener"
+            name               = "eth-listener"
             namespace          = "eth-blockchain"
+            elasticache_access = true
+          }
+          consumer = {
+            name               = "polygon-coproc-consumer"
+            namespace          = "polygon-blockchain"
             elasticache_access = true
           }
         }
@@ -1782,8 +1790,21 @@ run "elasticache_connect_is_available_to_extra_service_accounts" {
       storage_classes = {
         gp3 = { enabled = false }
       }
-      namespaces = { eth-blockchain = {} }
+      namespaces = { eth-blockchain = {}, polygon-blockchain = {} }
     }
+  }
+
+  assert {
+    condition     = aws_iam_role.service_account["listener"].name != aws_iam_role.service_account["consumer"].name
+    error_message = "Each service account must get its own role."
+  }
+
+  assert {
+    condition = (
+      data.aws_iam_policy_document.service_account["listener"].statement[0].resources ==
+      data.aws_iam_policy_document.service_account["consumer"].statement[0].resources
+    )
+    error_message = "Every service account must be granted Connect on the same replication group and IAM user."
   }
 
   assert {

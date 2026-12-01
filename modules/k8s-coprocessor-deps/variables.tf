@@ -107,7 +107,9 @@ variable "k8s" {
         s3_bucket_key = optional(string, "coprocessor")
         # Grant elasticache:Connect so the pod authenticates to ElastiCache with
         # an IAM token rather than a password. Requires the elasticache module's
-        # iam_auth to be enabled so the user ARN exists.
+        # iam_auth to be enabled so the user ARN exists. All clients share one
+        # IAM user, but each signs with its own service account's role: set this
+        # on every service account whose pods connect (built-in or extra).
         elasticache_access = optional(bool, false)
       }), {})
 
