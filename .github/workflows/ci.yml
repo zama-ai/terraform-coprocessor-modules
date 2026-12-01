@@ -20,6 +20,7 @@ jobs:
         dir:
           - .
           - modules/eks
+          - modules/elasticache
           - modules/k8s-coprocessor-deps
           - modules/k8s-system-charts
           - modules/kms

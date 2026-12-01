@@ -97,6 +97,50 @@ variable "elasticache" {
     # Security group
     additional_allowed_cidr_blocks = optional(list(string), [])
 
+    # ── RBAC with IAM authentication ────────────────────────────────────────────
+    # Creates an ElastiCache RBAC user whose authentication_mode is "iam", puts it
+    # in a user group, and attaches that group to the replication group. Pods
+    # authenticate with a short-lived token minted from their IRSA role, so there
+    # is no password to keep in state, Secrets Manager or a Kubernetes Secret.
+    #
+    # Attaching a user group is an in-place ModifyReplicationGroup -- the cluster
+    # is never replaced. It does switch the cluster to RBAC though, so every
+    # connection is then resolved against a user. default_user below is what an
+    # unauthenticated client gets; its defaults reproduce today's open access so
+    # existing clients keep working while they migrate.
+    iam_auth = optional(object({
+      enabled = optional(bool, false)
+
+      # Reuse a user group that already exists instead of creating one. When set,
+      # neither the group nor its default user are managed here -- the IAM user is
+      # only associated with the given group, which must use the Redis engine.
+      existing_user_group_id = optional(string, null)
+
+      # ID of the user group created when existing_user_group_id is null.
+      user_group_id = optional(string, null) # defaults to "{replication_group_id}-users"
+
+      # The IAM-authenticated user. ElastiCache requires user_name == user_id in
+      # IAM mode, so one name drives both.
+      user_name = optional(string, null) # defaults to "{replication_group_id}-iam"
+
+      # ACL for the IAM user. The default grants unrestricted data-plane access,
+      # which is what clients hold today in the absence of RBAC; narrow it per
+      # workload once the command set in use is known.
+      access_string = optional(string, "on ~* &* +@all")
+
+      # Default user of the group created here. RBAC requires every user group to
+      # contain a user named "default". It is always no-password-required: a
+      # password would land in state -- the same problem that keeps auth_token
+      # awkward -- and auth_token cannot coexist with RBAC anyway.
+      #   access = "open"     -> "on ~* &* +@all": unauthenticated clients keep
+      #                          today's access while they move to IAM auth.
+      #   access = "disabled" -> "off -@all": only the IAM user can connect.
+      default_user = optional(object({
+        user_id = optional(string, null) # defaults to "{replication_group_id}-default"
+        access  = optional(string, "open")
+      }), {})
+    }), {})
+
     # ── Kubernetes ExternalName Service ─────────────────────────────────────────
     # Publishes the replication group primary endpoint as a stable in-cluster DNS
     # name, so pods connect to <name>.<namespace>.svc.cluster.local instead of the
@@ -152,6 +196,40 @@ variable "elasticache" {
   validation {
     condition     = var.elasticache.auth_token == null || var.elasticache.transit_encryption_enabled
     error_message = "auth_token can only be set when transit_encryption_enabled = true."
+  }
+
+  validation {
+    condition     = !var.elasticache.iam_auth.enabled || var.elasticache.enabled
+    error_message = "iam_auth.enabled = true requires elasticache.enabled = true: there is no replication group to attach the user group to."
+  }
+
+  validation {
+    condition     = !var.elasticache.iam_auth.enabled || var.elasticache.transit_encryption_enabled
+    error_message = "iam_auth.enabled = true requires transit_encryption_enabled = true: ElastiCache only accepts a user group on a replication group with in-transit encryption."
+  }
+
+  validation {
+    condition     = !var.elasticache.iam_auth.enabled || var.elasticache.auth_token == null
+    error_message = "iam_auth.enabled = true cannot be combined with auth_token: ElastiCache rejects a user group on an AUTH-token-enabled replication group (\"User group can't be associated with auth token enabled\"). Clear auth_token to migrate from AUTH to RBAC."
+  }
+
+  validation {
+    condition = !var.elasticache.iam_auth.enabled || (
+      var.elasticache.engine == "valkey"
+      ? tonumber(var.elasticache.engine_version) >= 7.2
+      : tonumber(var.elasticache.engine_version) >= 7
+    )
+    error_message = "iam_auth.enabled = true requires Valkey >= 7.2 or Redis OSS >= 7.0: IAM authentication is not available on earlier engine versions."
+  }
+
+  validation {
+    condition     = var.elasticache.iam_auth.existing_user_group_id == null || var.elasticache.iam_auth.user_group_id == null
+    error_message = "Set either iam_auth.existing_user_group_id (reuse a group) or iam_auth.user_group_id (name the group to create), not both."
+  }
+
+  validation {
+    condition     = contains(["open", "disabled"], var.elasticache.iam_auth.default_user.access)
+    error_message = "iam_auth.default_user.access must be \"open\" (unauthenticated clients keep full access) or \"disabled\" (only IAM-authenticated clients can connect)."
   }
 
   validation {

@@ -47,6 +47,7 @@ locals {
     }
     rds_master_secret_access = false
     kms_key_access           = false
+    elasticache_access       = var.k8s.service_accounts.coprocessor.elasticache_access
     iam_role_name_override   = null
     iam_policy_statements    = []
     labels                   = {}
@@ -61,6 +62,7 @@ locals {
     }
     rds_master_secret_access = false
     kms_key_access           = var.k8s.service_accounts.sns_worker.kms_key_access
+    elasticache_access       = false
     iam_role_name_override   = null
     iam_policy_statements    = []
     labels                   = {}
@@ -84,6 +86,7 @@ locals {
     s3_bucket_access         = {}
     rds_master_secret_access = true
     kms_key_access           = false
+    elasticache_access       = false
     iam_role_name_override   = null
     iam_policy_statements = length(local.db_admin_source_bucket_arns) > 0 ? [
       {
@@ -111,6 +114,7 @@ locals {
     s3_bucket_access         = {}
     rds_master_secret_access = false
     kms_key_access           = var.k8s.service_accounts.tx_sender.kms_key_access
+    elasticache_access       = false
     iam_role_name_override   = null
     iam_policy_statements    = []
     labels                   = {}
@@ -127,6 +131,7 @@ locals {
     }
     rds_master_secret_access = false
     kms_key_access           = false
+    elasticache_access       = false
     iam_role_name_override   = null
     iam_policy_statements = [
       {
@@ -178,6 +183,15 @@ locals {
   # is required because it gates the dynamic "statement" block below.
   rds_master_secret_arns = [
     for arn in [var.rds_master_secret_arn, var.listener_rds_master_secret_arn] : arn
+    if arn != null
+  ]
+
+  # ── ElastiCache ARNs granted by elasticache_access ─────────────────────────
+  # elasticache:Connect is authorised against both the replication group and the
+  # RBAC user the connection authenticates as, so both ARNs must be present for
+  # the grant to be usable. Same plan-time-known-length reasoning as above.
+  elasticache_connect_arns = [
+    for arn in [var.elasticache_replication_group_arn, var.elasticache_iam_user_arn] : arn
     if arn != null
   ]
 
@@ -366,6 +380,21 @@ data "aws_iam_policy_document" "service_account" {
       resources = [var.kms_key_arn]
     }
   }
+
+  # Auto-generated ElastiCache statement from elasticache_access.
+  # Lets the pod mint a short-lived IAM auth token for the RBAC user instead of
+  # holding a Redis password. Requires both the replication group ARN and the
+  # user ARN, hence the length check.
+  dynamic "statement" {
+    for_each = each.value.elasticache_access && length(local.elasticache_connect_arns) == 2 ? [1] : []
+
+    content {
+      sid       = "AllowElastiCacheConnect"
+      effect    = "Allow"
+      actions   = ["elasticache:Connect"]
+      resources = local.elasticache_connect_arns
+    }
+  }
 }
 
 data "aws_iam_policy_document" "service_account_assume_role" {
@@ -399,6 +428,13 @@ resource "aws_iam_policy" "service_account" {
 
   name   = coalesce(each.value.iam_role_name_override, "${each.key}-${var.partner_name}-${var.environment}")
   policy = data.aws_iam_policy_document.service_account[each.key].json
+
+  lifecycle {
+    precondition {
+      condition     = !each.value.elasticache_access || length(local.elasticache_connect_arns) == 2
+      error_message = "elasticache_access = true requires both var.elasticache_replication_group_arn and var.elasticache_iam_user_arn (typically wired from module.elasticache with elasticache.iam_auth.enabled = true). Without them the grant would be silently empty."
+    }
+  }
 }
 
 resource "aws_iam_role" "service_account" {
