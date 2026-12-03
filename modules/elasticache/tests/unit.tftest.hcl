@@ -337,6 +337,22 @@ run "identifier_override_is_accepted" {
   }
 }
 
+run "parameter_group_description_is_accepted" {
+  command = plan
+
+  variables {
+    elasticache = {
+      enabled                     = true
+      parameter_group_description = "Managed by Crossplane"
+    }
+  }
+
+  assert {
+    condition     = length(module.elasticache) == 1
+    error_message = "ElastiCache module must be planned with a parameter group description."
+  }
+}
+
 # =============================================================================
 #  Custom engine version
 # =============================================================================

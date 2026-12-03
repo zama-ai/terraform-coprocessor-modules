@@ -103,10 +103,11 @@ module "elasticache" {
   snapshot_window          = var.elasticache.snapshot_window
 
   # Parameter group
-  create_parameter_group = true
-  parameter_group_family = local.parameter_group_family
-  parameter_group_name   = "${local.replication_group_id}-params"
-  parameters             = var.elasticache.parameters
+  create_parameter_group      = true
+  parameter_group_family      = local.parameter_group_family
+  parameter_group_name        = "${local.replication_group_id}-params"
+  parameter_group_description = var.elasticache.parameter_group_description
+  parameters                  = var.elasticache.parameters
 
   # Subnet group
   create_subnet_group = true
