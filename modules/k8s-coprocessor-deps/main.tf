@@ -4,8 +4,7 @@
 locals {
   namespace = var.k8s.default_namespace
 
-  # Testnet estimates use seven-day block rates observed 2026-11-05; confirm before rollout.
-  # Mainnet values remain mocks.
+  # Fleet-common: every coprocessor operator on a network must use the same heights.
   branch_activation_block_defaults = {
     testnet = {
       # Estimated around 2026-11-13 12:11 CET (11:11 UTC) on Sepolia.
@@ -13,7 +12,12 @@ locals {
       # Estimated around 2026-11-13 12:01 CET (11:01 UTC) on Polygon Amoy.
       polygon = 52745000
     }
-    mainnet = { ethereum = 999999999, polygon = 999999999 }
+    mainnet = {
+      # Estimated around 2026-12-14 10:00 CET (09:00 UTC) on Ethereum.
+      ethereum = 26627530
+      # Estimated around 2026-12-14 10:00 CET (09:00 UTC) on Polygon PoS.
+      polygon = 99022200
+    }
   }
   branch_activation_blocks = {
     for chain, height in var.k8s.branch_activation_blocks : chain => (

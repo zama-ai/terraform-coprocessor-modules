@@ -61,7 +61,7 @@ variable "k8s" {
     default_namespace = optional(string, "coproc")
 
     # Optional per-chain overrides; null selects the environment default in k8s-coprocessor-deps.
-    # Testnet/mainnet defaults are MOCK heights and must be replaced before rollout.
+    # Defaults are the network's fleet-common heights; override only if Zama announces new ones.
     branch_activation_blocks = optional(object({
       ethereum = optional(number, null)
       polygon  = optional(number, null)

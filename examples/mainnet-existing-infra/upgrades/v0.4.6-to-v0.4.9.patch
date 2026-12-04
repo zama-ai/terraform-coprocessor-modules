@@ -1,0 +1,10 @@
+diff --git a/terraform.tfvars b/terraform.tfvars
+index 521845b..5fdd27c 100644
+--- a/terraform.tfvars
++++ b/terraform.tfvars
+@@ -106,4 +106,5 @@ k8s_coprocessor_deps = {
+     eth-blockchain     = { enabled = true }
+     polygon-blockchain = { enabled = true }
++    bnb-blockchain     = { enabled = true }
+     monitoring         = { enabled = true }
+   }
