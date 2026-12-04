@@ -60,8 +60,8 @@ run "mainnet_defaults_are_rendered_without_overrides" {
     environment = "mainnet"
   }
   assert {
-    condition     = kubernetes_config_map.coprocessor_config["eth-blockchain"].data["ETH_FHEVM_BRANCH_ACTIVATION_BLOCK"] == "999999999" && kubernetes_config_map.coprocessor_config["polygon-blockchain"].data["POLYGON_FHEVM_BRANCH_ACTIVATION_BLOCK"] == "999999999"
-    error_message = "Mainnet must receive the network's mock heights without tfvars overrides."
+    condition     = kubernetes_config_map.coprocessor_config["eth-blockchain"].data["ETH_FHEVM_BRANCH_ACTIVATION_BLOCK"] == "26627530" && kubernetes_config_map.coprocessor_config["polygon-blockchain"].data["POLYGON_FHEVM_BRANCH_ACTIVATION_BLOCK"] == "99022200"
+    error_message = "Mainnet must receive the network's activation heights without tfvars overrides."
   }
 }
 run "partial_override_preserves_zero_and_defaults_other_chain" {
