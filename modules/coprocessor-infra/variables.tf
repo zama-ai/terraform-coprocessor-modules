@@ -169,6 +169,12 @@ variable "bucket_prefix" {
   default     = "coprocessor-bucket"
 }
 
+variable "coprocessor_bucket_cloudfront_distribution_arns" {
+  type        = list(string)
+  description = "CloudFront distribution ARNs allowed to read coprocessor bucket objects (s3:GetObject via the cloudfront.amazonaws.com service principal, scoped by AWS:SourceArn). Empty adds no statement."
+  default     = []
+}
+
 # ******************************************************
 # RDS instance
 # ******************************************************

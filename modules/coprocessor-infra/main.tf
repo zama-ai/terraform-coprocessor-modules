@@ -111,7 +111,7 @@ resource "aws_s3_bucket_policy" "coprocessor_bucket_policy" {
   bucket = aws_s3_bucket.coprocessor_bucket.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid       = "PublicRead"
         Effect    = "Allow"
@@ -126,7 +126,18 @@ resource "aws_s3_bucket_policy" "coprocessor_bucket_policy" {
         Action    = "s3:ListBucket"
         Resource  = "arn:aws:s3:::${aws_s3_bucket.coprocessor_bucket.id}"
       }
-    ]
+      ], length(var.coprocessor_bucket_cloudfront_distribution_arns) > 0 ? [
+      {
+        Sid       = "AllowCloudFrontServicePrincipal"
+        Effect    = "Allow"
+        Principal = { Service = "cloudfront.amazonaws.com" }
+        Action    = "s3:GetObject"
+        Resource  = "arn:aws:s3:::${aws_s3_bucket.coprocessor_bucket.id}/*"
+        Condition = {
+          ArnLike = { "AWS:SourceArn" = var.coprocessor_bucket_cloudfront_distribution_arns }
+        }
+      }
+    ] : [])
   })
   depends_on = [aws_s3_bucket_public_access_block.coprocessor_bucket]
 }

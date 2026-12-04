@@ -56,6 +56,7 @@
 |------|-------------|------|---------|:--------:|
 | <a name="input_bucket_prefix"></a> [bucket\_prefix](#input\_bucket\_prefix) | The prefix for the S3 bucket names | `string` | `"coprocessor-bucket"` | no |
 | <a name="input_cluster_name"></a> [cluster\_name](#input\_cluster\_name) | The name of the EKS cluster for IRSA configuration | `string` | n/a | yes |
+| <a name="input_coprocessor_bucket_cloudfront_distribution_arns"></a> [coprocessor\_bucket\_cloudfront\_distribution\_arns](#input\_coprocessor\_bucket\_cloudfront\_distribution\_arns) | CloudFront distribution ARNs allowed to read coprocessor bucket objects (s3:GetObject via the cloudfront.amazonaws.com service principal, scoped by AWS:SourceArn). Empty adds no statement. | `list(string)` | `[]` | no |
 | <a name="input_coprocessor_role_name"></a> [coprocessor\_role\_name](#input\_coprocessor\_role\_name) | The name of the IAM role for the coprocessor | `string` | `""` | no |
 | <a name="input_create_coprocessor_namespace"></a> [create\_coprocessor\_namespace](#input\_create\_coprocessor\_namespace) | Whether to create the Kubernetes namespace | `bool` | `true` | no |
 | <a name="input_create_service_account"></a> [create\_service\_account](#input\_create\_service\_account) | Whether to create the Kubernetes service account (should be false when using IRSA as IRSA creates it) | `bool` | `true` | no |
