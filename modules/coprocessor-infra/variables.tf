@@ -244,6 +244,12 @@ variable "rds_backup_retention_period" {
   default     = 7
 }
 
+variable "rds_apply_immediately" {
+  type        = bool
+  default     = false
+  description = "Apply RDS instance modifications immediately instead of in the next maintenance window. Applies every pending modification, so check the plan first."
+}
+
 variable "rds_maintenance_window" {
   description = "Weekly maintenance window for RDS instance (e.g., 'sun:05:00-sun:06:00')"
   type        = string
@@ -355,4 +361,67 @@ variable "rds_monitoring_role_name" {
   type        = string
   default     = "rds-monitoring-role"
   description = "Name of the monitoring role to create"
+}
+
+# ***************************************
+# RDS IAM database authentication
+# ***************************************
+variable "rds_iam_database_authentication_enabled" {
+  type        = bool
+  default     = false
+  description = "Enable IAM database authentication on the RDS instance. A database user switches to IAM only once it is granted rds_iam in Postgres."
+}
+
+variable "rds_iam_db_usernames" {
+  type        = list(string)
+  default     = []
+  description = "Database users that clients may log in as with IAM tokens (rds-db:connect). Empty creates no IAM resources."
+}
+
+variable "rds_iam_client_role_name" {
+  type        = string
+  default     = "coprocessor-db-client"
+  description = "Name of the IAM role, and prefix of the connect policy, for clients listed in rds_iam_client_service_accounts."
+}
+
+variable "rds_iam_client_service_accounts" {
+  type = list(object({
+    namespace = string
+    name      = string
+  }))
+  default     = []
+  description = "Kubernetes ServiceAccounts trusted by the client role. Use for clients that need no other AWS access."
+}
+
+variable "rds_iam_client_create_service_accounts" {
+  type        = bool
+  default     = true
+  description = "Create the ServiceAccounts in rds_iam_client_service_accounts, annotated with the client role."
+}
+
+variable "rds_iam_attach_to_tx_sender" {
+  type        = bool
+  default     = false
+  description = "Attach the connect policy to the tx-sender IRSA role (requires enable_tx_sender_irsa)."
+}
+
+variable "rds_iam_attach_to_sns_worker" {
+  type        = bool
+  default     = false
+  description = "Attach the connect policy to the sns-worker IRSA role (requires enable_sns_worker_irsa)."
+}
+
+variable "rds_master_secret_reader_service_account" {
+  type = object({
+    namespace = string
+    name      = string
+  })
+  default     = null
+  description = "ServiceAccount allowed to read the RDS-managed master secret, for one-off admin Jobs. Created with its IAM role. Null creates nothing."
+}
+
+variable "rds_master_secret_reader_role_name" {
+  type        = string
+  default     = "rds-master-credentials-reader-coprocessor"
+  description = "Name of the IAM role and policy for rds_master_secret_reader_service_account."
 }
