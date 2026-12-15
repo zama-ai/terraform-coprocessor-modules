@@ -14,5 +14,7 @@ module "coprocessor" {
   kms                  = var.kms
   k8s_coprocessor_deps = var.k8s_coprocessor_deps
   k8s_system_charts    = var.k8s_system_charts
-  elasticache          = var.elasticache
+  elasticache = merge(var.elasticache, {
+    auth_token = var.listener_broker_token != null ? var.listener_broker_token : try(var.elasticache.auth_token, null)
+  })
 }
