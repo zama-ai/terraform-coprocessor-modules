@@ -24,6 +24,7 @@
 |------|--------|---------|
 | <a name="module_iam_assumable_role_coprocessor"></a> [iam\_assumable\_role\_coprocessor](#module\_iam\_assumable\_role\_coprocessor) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
 | <a name="module_iam_assumable_role_rds_client"></a> [iam\_assumable\_role\_rds\_client](#module\_iam\_assumable\_role\_rds\_client) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
+| <a name="module_iam_assumable_role_rds_master_secret_reader"></a> [iam\_assumable\_role\_rds\_master\_secret\_reader](#module\_iam\_assumable\_role\_rds\_master\_secret\_reader) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
 | <a name="module_iam_assumable_role_sns_worker"></a> [iam\_assumable\_role\_sns\_worker](#module\_iam\_assumable\_role\_sns\_worker) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
 | <a name="module_iam_assumable_role_tx_sender"></a> [iam\_assumable\_role\_tx\_sender](#module\_iam\_assumable\_role\_tx\_sender) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
 | <a name="module_rds_instance"></a> [rds\_instance](#module\_rds\_instance) | terraform-aws-modules/rds/aws | ~> 6.10 |
@@ -35,6 +36,7 @@
 |------|------|
 | [aws_iam_policy.coprocessor_aws](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_policy.rds_connect](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
+| [aws_iam_policy.rds_master_secret_reader](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_policy.sns_worker](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_policy.tx_sender](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_role_policy_attachment.sns_worker_rds_connect](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
@@ -51,6 +53,7 @@
 | [kubernetes_service_account.sns_worker](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account) | resource |
 | [kubernetes_service_account.tx_sender](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account) | resource |
 | [kubernetes_service_account_v1.rds_client](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account_v1) | resource |
+| [kubernetes_service_account_v1.rds_master_secret_reader](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account_v1) | resource |
 | [random_id.coprocessor_suffix](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_eks_cluster.cluster](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/eks_cluster) | data source |
@@ -102,6 +105,8 @@
 | <a name="input_rds_instance_class"></a> [rds\_instance\_class](#input\_rds\_instance\_class) | DB instance class (e.g., db.t4g.medium). | `string` | `"db.t3.micro"` | no |
 | <a name="input_rds_maintenance_window"></a> [rds\_maintenance\_window](#input\_rds\_maintenance\_window) | Weekly maintenance window for RDS instance (e.g., 'sun:05:00-sun:06:00') | `string` | `null` | no |
 | <a name="input_rds_master_password_rotation_days"></a> [rds\_master\_password\_rotation\_days](#input\_rds\_master\_password\_rotation\_days) | Number of days between automatic scheduled rotations of the secret, default is set to the maximum allowed value of 1000 days | `number` | `1000` | no |
+| <a name="input_rds_master_secret_reader_role_name"></a> [rds\_master\_secret\_reader\_role\_name](#input\_rds\_master\_secret\_reader\_role\_name) | Name of the IAM role and policy for rds\_master\_secret\_reader\_service\_account. | `string` | `"rds-master-credentials-reader-coprocessor"` | no |
+| <a name="input_rds_master_secret_reader_service_account"></a> [rds\_master\_secret\_reader\_service\_account](#input\_rds\_master\_secret\_reader\_service\_account) | ServiceAccount allowed to read the RDS-managed master secret, for one-off admin Jobs. Created with its IAM role. Null creates nothing. | <pre>object({<br/>    namespace = string<br/>    name      = string<br/>  })</pre> | `null` | no |
 | <a name="input_rds_max_allocated_storage"></a> [rds\_max\_allocated\_storage](#input\_rds\_max\_allocated\_storage) | Max autoscaled storage in GiB. | `number` | `1000` | no |
 | <a name="input_rds_monitoring_interval"></a> [rds\_monitoring\_interval](#input\_rds\_monitoring\_interval) | Enhanced monitoring interval in seconds (0, 1, 5, 10, 15, 30, 60) | `number` | `0` | no |
 | <a name="input_rds_monitoring_role_arn"></a> [rds\_monitoring\_role\_arn](#input\_rds\_monitoring\_role\_arn) | ARN of IAM role for RDS enhanced monitoring (required if monitoring\_interval > 0) | `string` | `null` | no |

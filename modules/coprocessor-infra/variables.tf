@@ -410,3 +410,18 @@ variable "rds_iam_attach_to_sns_worker" {
   default     = false
   description = "Attach the connect policy to the sns-worker IRSA role (requires enable_sns_worker_irsa)."
 }
+
+variable "rds_master_secret_reader_service_account" {
+  type = object({
+    namespace = string
+    name      = string
+  })
+  default     = null
+  description = "ServiceAccount allowed to read the RDS-managed master secret, for one-off admin Jobs. Created with its IAM role. Null creates nothing."
+}
+
+variable "rds_master_secret_reader_role_name" {
+  type        = string
+  default     = "rds-master-credentials-reader-coprocessor"
+  description = "Name of the IAM role and policy for rds_master_secret_reader_service_account."
+}
