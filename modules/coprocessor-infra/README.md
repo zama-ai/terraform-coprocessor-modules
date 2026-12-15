@@ -23,6 +23,7 @@
 | Name | Source | Version |
 |------|--------|---------|
 | <a name="module_iam_assumable_role_coprocessor"></a> [iam\_assumable\_role\_coprocessor](#module\_iam\_assumable\_role\_coprocessor) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
+| <a name="module_iam_assumable_role_rds_client"></a> [iam\_assumable\_role\_rds\_client](#module\_iam\_assumable\_role\_rds\_client) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
 | <a name="module_iam_assumable_role_sns_worker"></a> [iam\_assumable\_role\_sns\_worker](#module\_iam\_assumable\_role\_sns\_worker) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
 | <a name="module_iam_assumable_role_tx_sender"></a> [iam\_assumable\_role\_tx\_sender](#module\_iam\_assumable\_role\_tx\_sender) | terraform-aws-modules/iam/aws//modules/iam-assumable-role-with-oidc | 5.48.0 |
 | <a name="module_rds_instance"></a> [rds\_instance](#module\_rds\_instance) | terraform-aws-modules/rds/aws | ~> 6.10 |
@@ -33,8 +34,11 @@
 | Name | Type |
 |------|------|
 | [aws_iam_policy.coprocessor_aws](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
+| [aws_iam_policy.rds_connect](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_policy.sns_worker](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [aws_iam_policy.tx_sender](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
+| [aws_iam_role_policy_attachment.sns_worker_rds_connect](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
+| [aws_iam_role_policy_attachment.tx_sender_rds_connect](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_s3_bucket.coprocessor_bucket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
 | [aws_s3_bucket_cors_configuration.coprocessor_bucket_cors](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_cors_configuration) | resource |
 | [aws_s3_bucket_ownership_controls.coprocessor_bucket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_ownership_controls) | resource |
@@ -46,8 +50,12 @@
 | [kubernetes_service_account.coprocessor_service_account](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account) | resource |
 | [kubernetes_service_account.sns_worker](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account) | resource |
 | [kubernetes_service_account.tx_sender](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account) | resource |
+| [kubernetes_service_account_v1.rds_client](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/service_account_v1) | resource |
 | [random_id.coprocessor_suffix](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_eks_cluster.cluster](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/eks_cluster) | data source |
+| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
+| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 | [aws_subnet.cluster_subnets](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/subnet) | data source |
 
 ## Inputs
@@ -70,6 +78,7 @@
 | <a name="input_network_environment"></a> [network\_environment](#input\_network\_environment) | Coprocessor network environment that determines region constraints | `string` | `"testnet"` | no |
 | <a name="input_rds_allocated_storage"></a> [rds\_allocated\_storage](#input\_rds\_allocated\_storage) | Allocated storage in GiB. | `number` | `20` | no |
 | <a name="input_rds_allowed_cidr_blocks"></a> [rds\_allowed\_cidr\_blocks](#input\_rds\_allowed\_cidr\_blocks) | CIDR blocks allowed to reach the database port. | `list(string)` | `[]` | no |
+| <a name="input_rds_apply_immediately"></a> [rds\_apply\_immediately](#input\_rds\_apply\_immediately) | Apply RDS instance modifications immediately instead of in the next maintenance window. Applies every pending modification, so check the plan first. | `bool` | `false` | no |
 | <a name="input_rds_backup_retention_period"></a> [rds\_backup\_retention\_period](#input\_rds\_backup\_retention\_period) | Number of days to retain RDS automated backups (0 to 35) | `number` | `7` | no |
 | <a name="input_rds_create_externalname_service"></a> [rds\_create\_externalname\_service](#input\_rds\_create\_externalname\_service) | Whether to create a Kubernetes ExternalName service for RDS database access | `bool` | `false` | no |
 | <a name="input_rds_create_monitoring_role"></a> [rds\_create\_monitoring\_role](#input\_rds\_create\_monitoring\_role) | Whether to create the RDS monitoring role | `bool` | `true` | no |
@@ -82,6 +91,13 @@
 | <a name="input_rds_externalname_service_annotations"></a> [rds\_externalname\_service\_annotations](#input\_rds\_externalname\_service\_annotations) | Annotations to apply to the Kubernetes ExternalName service for RDS database | `map(string)` | `{}` | no |
 | <a name="input_rds_externalname_service_name"></a> [rds\_externalname\_service\_name](#input\_rds\_externalname\_service\_name) | Name of the Kubernetes ExternalName service for RDS database | `string` | `"coprocessor-db-external"` | no |
 | <a name="input_rds_externalname_service_namespace"></a> [rds\_externalname\_service\_namespace](#input\_rds\_externalname\_service\_namespace) | Kubernetes namespace for the RDS ExternalName service | `string` | `"coprocessor"` | no |
+| <a name="input_rds_iam_attach_to_sns_worker"></a> [rds\_iam\_attach\_to\_sns\_worker](#input\_rds\_iam\_attach\_to\_sns\_worker) | Attach the connect policy to the sns-worker IRSA role (requires enable\_sns\_worker\_irsa). | `bool` | `false` | no |
+| <a name="input_rds_iam_attach_to_tx_sender"></a> [rds\_iam\_attach\_to\_tx\_sender](#input\_rds\_iam\_attach\_to\_tx\_sender) | Attach the connect policy to the tx-sender IRSA role (requires enable\_tx\_sender\_irsa). | `bool` | `false` | no |
+| <a name="input_rds_iam_client_create_service_accounts"></a> [rds\_iam\_client\_create\_service\_accounts](#input\_rds\_iam\_client\_create\_service\_accounts) | Create the ServiceAccounts in rds\_iam\_client\_service\_accounts, annotated with the client role. | `bool` | `true` | no |
+| <a name="input_rds_iam_client_role_name"></a> [rds\_iam\_client\_role\_name](#input\_rds\_iam\_client\_role\_name) | Name of the IAM role, and prefix of the connect policy, for clients listed in rds\_iam\_client\_service\_accounts. | `string` | `"coprocessor-db-client"` | no |
+| <a name="input_rds_iam_client_service_accounts"></a> [rds\_iam\_client\_service\_accounts](#input\_rds\_iam\_client\_service\_accounts) | Kubernetes ServiceAccounts trusted by the client role. Use for clients that need no other AWS access. | <pre>list(object({<br/>    namespace = string<br/>    name      = string<br/>  }))</pre> | `[]` | no |
+| <a name="input_rds_iam_database_authentication_enabled"></a> [rds\_iam\_database\_authentication\_enabled](#input\_rds\_iam\_database\_authentication\_enabled) | Enable IAM database authentication on the RDS instance. A database user switches to IAM only once it is granted rds\_iam in Postgres. | `bool` | `false` | no |
+| <a name="input_rds_iam_db_usernames"></a> [rds\_iam\_db\_usernames](#input\_rds\_iam\_db\_usernames) | Database users that clients may log in as with IAM tokens (rds-db:connect). Empty creates no IAM resources. | `list(string)` | `[]` | no |
 | <a name="input_rds_identifier_override"></a> [rds\_identifier\_override](#input\_rds\_identifier\_override) | Explicit DB identifier. If null, a normalized name is derived from prefix+environment+identifier. | `string` | `null` | no |
 | <a name="input_rds_instance_class"></a> [rds\_instance\_class](#input\_rds\_instance\_class) | DB instance class (e.g., db.t4g.medium). | `string` | `"db.t3.micro"` | no |
 | <a name="input_rds_maintenance_window"></a> [rds\_maintenance\_window](#input\_rds\_maintenance\_window) | Weekly maintenance window for RDS instance (e.g., 'sun:05:00-sun:06:00') | `string` | `null` | no |
