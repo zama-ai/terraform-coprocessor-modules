@@ -62,6 +62,36 @@ output "rds_master_secret_arn" {
   value       = module.coprocessor.rds_master_secret_arn
 }
 
+output "listener_rds_address" {
+  description = "Native Listener RDS hostname for TLS verification."
+  value       = module.coprocessor.listener_rds_db_instance_address
+}
+
+output "listener_rds_port" {
+  description = "Listener database port."
+  value       = module.coprocessor.listener_rds_db_instance_port
+}
+
+output "elasticache_primary_endpoint" {
+  description = "ElastiCache primary endpoint address."
+  value       = module.coprocessor.elasticache_primary_endpoint_address
+}
+
+output "elasticache_reader_endpoint" {
+  description = "ElastiCache reader endpoint address."
+  value       = module.coprocessor.elasticache_reader_endpoint_address
+}
+
+output "elasticache_port" {
+  description = "ElastiCache port."
+  value       = module.coprocessor.elasticache_port
+}
+
+output "elasticache_connection_scheme" {
+  description = "ElastiCache connection URI scheme."
+  value       = module.coprocessor.elasticache_connection_scheme
+}
+
 # ******************************************************
 #  S3
 # ******************************************************

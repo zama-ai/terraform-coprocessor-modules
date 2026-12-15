@@ -333,17 +333,18 @@ variable "listener_rds" {
   description = <<-EOT
     Dedicated RDS instance for the listener component. Set enabled = false to skip.
 
-    Schema is identical to var.rds. The instance reuses the coprocessor DB's pod-side
-    client security group (and therefore the same `network/rds-client` pod label), so
-    no second SecurityGroupPolicy or pod label is introduced. When var.rds is disabled,
-    this instance creates and manages its own client security group instead.
+    The Listener uses its own client security group. Enable listener_rds_client
+    with network/listener-rds-client=true on supported nodes. Private subnet
+    ingress bypasses this selector by default; disable allow_private_subnet_ingress
+    for SG-only access and review additional_allowed_cidr_blocks separately.
 
     db_name must be set and must differ from rds.db_name: security group names and the
     RDS identifier both derive from it, and security group names are unique per VPC.
   EOT
 
   type = object({
-    enabled = optional(bool, false)
+    enabled                      = optional(bool, false)
+    allow_private_subnet_ingress = optional(bool, true)
 
     # Naming
     db_name             = optional(string, null)
@@ -811,9 +812,8 @@ variable "k8s_coprocessor_deps" {
       }), {})
 
       # listener_rds_client: same shape as rds_client, but for the dedicated
-      # listener database. A separate SG and a separate label mean a pod reaches
-      # only the database whose label it carries; a pod needing both (db-admin,
-      # exporters scraping both) must carry both labels.
+      # listener database. Pods needing both client SGs must carry both labels.
+      # Labels do not restrict access granted separately by CIDR rules.
       #
       # Namespaces default to the *-blockchain namespaces (one listener per
       # blockchain), plus coproc-admin so db-admin can administer the database
