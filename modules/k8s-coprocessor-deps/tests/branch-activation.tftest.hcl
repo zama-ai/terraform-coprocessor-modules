@@ -9,6 +9,8 @@ variables {
   environment                  = "testnet"
   oidc_provider_arn            = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLE"
   rds_client_security_group_id = "sg-0123456789abcdef0"
+  rds_instance_resource_id     = "db-ABCDEFGHIJKLMNOP"
+  rds_instance_hostname        = "mydb.abc.eu-west-1.rds.amazonaws.com"
   k8s = {
     enabled          = true
     service_accounts = { sns_worker = { enabled = false }, tx_sender = { enabled = false }, db_admin = { enabled = false } }

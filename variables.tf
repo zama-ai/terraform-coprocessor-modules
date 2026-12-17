@@ -543,7 +543,7 @@ variable "k8s_coprocessor_deps" {
     # sns-worker and a shared coprocessor-db-client role. Null client_service_accounts
     # uses the module default (host listeners, gw-listener, coproc-worker, db-migration).
     rds_iam_auth = optional(object({
-      enabled = optional(bool, false)
+      enabled = optional(bool, true)
       client_service_accounts = optional(list(object({
         namespace = string
         name      = string

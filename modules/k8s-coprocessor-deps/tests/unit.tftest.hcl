@@ -24,6 +24,8 @@ variables {
   environment                  = "testnet"
   oidc_provider_arn            = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLE1234567890"
   rds_client_security_group_id = "sg-0123456789abcdef0"
+  rds_instance_resource_id     = "db-ABCDEFGHIJKLMNOP"
+  rds_instance_hostname        = "mydb.abc.eu-west-1.rds.amazonaws.com"
   kms_key_arn                  = "arn:aws:kms:eu-west-1:123456789012:key/11111111-2222-3333-4444-555555555555"
 }
 
@@ -1097,39 +1099,35 @@ run "extra_security_group_policies_are_created" {
 #  rds_iam_auth
 # =============================================================================
 
-run "rds_iam_auth_disabled_by_default" {
+run "rds_iam_auth_can_be_disabled" {
   command = plan
 
   variables {
-    rds_instance_resource_id = "db-ABCDEFGHIJKLMNOP"
-    rds_instance_hostname    = "mydb.abc.eu-west-1.rds.amazonaws.com"
     k8s = {
-      enabled    = true
-      namespaces = { coproc = {} }
+      enabled      = true
+      namespaces   = { coproc = {} }
+      rds_iam_auth = { enabled = false }
     }
   }
 
   assert {
     condition     = length(aws_iam_policy.rds_connect) == 0 && length(aws_iam_role.rds_db_client) == 0 && length(kubernetes_service_account.rds_db_client) == 0 && length(aws_iam_role_policy_attachment.rds_connect) == 0
-    error_message = "No RDS IAM resources may be created unless k8s.rds_iam_auth.enabled = true."
+    error_message = "No RDS IAM resources may be created when k8s.rds_iam_auth.enabled = false."
   }
 
   assert {
     condition     = length(setintersection(keys(kubernetes_config_map.coprocessor_config["coproc"].data), ["DATABASE_RDS_HOSTNAME", "AWS_REGION"])) == 0
-    error_message = "DATABASE_RDS_HOSTNAME and AWS_REGION must only be published when k8s.rds_iam_auth.enabled = true."
+    error_message = "DATABASE_RDS_HOSTNAME and AWS_REGION must not be published when k8s.rds_iam_auth.enabled = false."
   }
 }
 
-run "rds_iam_auth_grants_connect_and_creates_client_service_accounts" {
+run "rds_iam_auth_is_enabled_by_default" {
   command = plan
 
   variables {
-    rds_instance_resource_id = "db-ABCDEFGHIJKLMNOP"
-    rds_instance_hostname    = "mydb.abc.eu-west-1.rds.amazonaws.com"
     k8s = {
-      enabled      = true
-      namespaces   = { coproc = {} }
-      rds_iam_auth = { enabled = true }
+      enabled    = true
+      namespaces = { coproc = {} }
     }
   }
 
@@ -1171,10 +1169,9 @@ run "rds_iam_auth_requires_rds_instance_inputs" {
   command = plan
 
   variables {
-    k8s = {
-      enabled      = true
-      rds_iam_auth = { enabled = true }
-    }
+    rds_instance_resource_id = null
+    rds_instance_hostname    = null
+    k8s                      = { enabled = true }
   }
 
   expect_failures = [aws_iam_policy.rds_connect]

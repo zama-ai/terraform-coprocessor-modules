@@ -159,7 +159,7 @@ variable "k8s" {
     # DATABASE_RDS_HOSTNAME and AWS_REGION in coprocessor-config. Logins switch only
     # once coprocessor_user is granted rds_iam in Postgres, outside Terraform.
     rds_iam_auth = optional(object({
-      enabled = optional(bool, false)
+      enabled = optional(bool, true)
       client_service_accounts = optional(list(object({
         namespace = string
         name      = string
