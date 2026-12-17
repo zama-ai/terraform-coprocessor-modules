@@ -173,6 +173,10 @@ locals {
     podLogsViaLoki:
       enabled: true
       collector: alloy-logs
+      # Read each new log file from the start. The chart default (true) skips
+      # what a pod writes before Alloy discovers it, which loses short-lived
+      # init containers and the start of every Job's logs.
+      onlyGatherNewLogLines: false
       namespaces:
         - coproc-admin
         - coproc
