@@ -125,6 +125,7 @@ module "rds_instance" {
   master_user_password_rotation_automatically_after_days = var.rds.master_password_rotation_days
 
   iam_database_authentication_enabled = var.rds.iam_database_authentication_enabled
+  apply_immediately                   = var.rds.apply_immediately
 
   maintenance_window      = var.rds.maintenance_window
   backup_retention_period = var.rds.backup_retention_period

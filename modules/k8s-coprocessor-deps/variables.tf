@@ -46,6 +46,18 @@ variable "rds_client_security_group_id" {
   default     = null
 }
 
+variable "rds_instance_resource_id" {
+  description = "Resource ID of the RDS instance from the rds module. Required when k8s.rds_iam_auth.enabled = true; used in the rds-db:connect ARN."
+  type        = string
+  default     = null
+}
+
+variable "rds_instance_hostname" {
+  description = "Raw RDS instance hostname from the rds module (not the ExternalName). IAM tokens are signed for it and TLS verify-full checks it; published as DATABASE_RDS_HOSTNAME when k8s.rds_iam_auth.enabled = true."
+  type        = string
+  default     = null
+}
+
 # ******************************************************
 #  Module configuration
 # ******************************************************
@@ -139,6 +151,26 @@ variable "k8s" {
         labels      = optional(map(string), {})
         annotations = optional(map(string), {})
       })), {})
+    }), {})
+
+    # RDS IAM database authentication. Grants rds-db:connect as coprocessor_user to
+    # the tx-sender and sns-worker roles and to one shared coprocessor-db-client
+    # role, trusted by client_service_accounts (created here), and publishes
+    # DATABASE_RDS_HOSTNAME and AWS_REGION in coprocessor-config. Logins switch only
+    # once coprocessor_user is granted rds_iam in Postgres, outside Terraform.
+    rds_iam_auth = optional(object({
+      enabled = optional(bool, false)
+      client_service_accounts = optional(list(object({
+        namespace = string
+        name      = string
+        })), [
+        { namespace = "eth-blockchain", name = "coproc-host-listener" },
+        { namespace = "polygon-blockchain", name = "coproc-host-listener" },
+        { namespace = "bnb-blockchain", name = "coproc-host-listener" },
+        { namespace = "gw-blockchain", name = "gw-listener" },
+        { namespace = "coproc", name = "coproc-worker" },
+        { namespace = "coproc", name = "db-migration" },
+      ])
     }), {})
 
     # Storage classes — built-in toggles + custom extras.

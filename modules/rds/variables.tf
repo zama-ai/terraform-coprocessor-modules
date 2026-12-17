@@ -58,6 +58,9 @@ variable "rds" {
     master_password_rotation_days       = optional(number, 7)
     iam_database_authentication_enabled = optional(bool, true)
 
+    # Apply instance changes now instead of in the next maintenance window.
+    apply_immediately = optional(bool, false)
+
     # Maintenance & backups
     maintenance_window      = optional(string, "Mon:00:00-Mon:03:00")
     backup_retention_period = optional(number, 30)
