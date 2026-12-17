@@ -17,8 +17,10 @@ locals {
   } : {}
 
   # Roles that already exist for other AWS access get the connect policy added.
+  # db-admin needs it for one-off jobs that write coprocessor_user's tables,
+  # such as the ciphertext_digest restore, once the master no longer can.
   rds_iam_attached_roles = local.rds_iam_enabled ? toset([
-    for key in ["tx-sender", "sns-worker"] : key if contains(keys(local.service_accounts), key)
+    for key in ["tx-sender", "sns-worker", "db-admin"] : key if contains(keys(local.service_accounts), key)
   ]) : toset([])
 
   rds_iam_role_name = "coprocessor-db-client-${var.partner_name}-${var.environment}"

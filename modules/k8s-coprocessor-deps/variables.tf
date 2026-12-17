@@ -154,7 +154,7 @@ variable "k8s" {
     }), {})
 
     # RDS IAM database authentication. Grants rds-db:connect as coprocessor_user to
-    # the tx-sender and sns-worker roles and to one shared coprocessor-db-client
+    # the tx-sender, sns-worker and db-admin roles and to one shared coprocessor-db-client
     # role, trusted by client_service_accounts (created here), and publishes
     # DATABASE_RDS_HOSTNAME and AWS_REGION in coprocessor-config. Logins switch only
     # once coprocessor_user is granted rds_iam in Postgres, outside Terraform.

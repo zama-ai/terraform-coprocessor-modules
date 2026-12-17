@@ -1150,13 +1150,18 @@ run "rds_iam_auth_is_enabled_by_default" {
   }
 
   assert {
-    condition     = toset(keys(aws_iam_role_policy_attachment.rds_connect)) == toset(["tx-sender", "sns-worker"])
-    error_message = "The connect policy must be attached to the tx-sender and sns-worker roles."
+    condition     = toset(keys(aws_iam_role_policy_attachment.rds_connect)) == toset(["tx-sender", "sns-worker", "db-admin"])
+    error_message = "The connect policy must be attached to the tx-sender, sns-worker and db-admin roles."
   }
 
   assert {
     condition     = kubernetes_config_map.coprocessor_config["coproc"].data["DATABASE_RDS_HOSTNAME"] == "mydb.abc.eu-west-1.rds.amazonaws.com"
     error_message = "DATABASE_RDS_HOSTNAME must be the raw RDS hostname."
+  }
+
+  assert {
+    condition     = kubernetes_config_map.db_admin_config[0].data["DATABASE_RDS_HOSTNAME"] == "mydb.abc.eu-west-1.rds.amazonaws.com" && contains(keys(kubernetes_config_map.db_admin_config[0].data), "AWS_REGION")
+    error_message = "db-admin-config must publish DATABASE_RDS_HOSTNAME and AWS_REGION for db-admin IAM logins."
   }
 
   assert {
