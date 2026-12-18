@@ -775,4 +775,8 @@ run "bnb_monitoring_discovers_metrics_probes_and_logs" {
     condition     = contains(yamldecode(helm_release.apps["k8s-monitoring"].values[0]).podLogsViaLoki.namespaces, "bnb-blockchain")
     error_message = "BNB pod logs must be collected."
   }
+  assert {
+    condition     = yamldecode(helm_release.apps["k8s-monitoring"].values[0]).podLogsViaLoki.onlyGatherNewLogLines == false
+    error_message = "Pod logs must be read from the start of each file, so Job logs are complete."
+  }
 }

@@ -491,6 +491,10 @@ rds = {
   # Default: true
   iam_database_authentication_enabled = true
 
+  # Apply instance changes now instead of in the next maintenance window.
+  # Default: false
+  apply_immediately = false
+
   # ── Maintenance & Backups ───────────────────────────────────────────────────
 
   # Maintenance window (UTC). Format: "ddd:hh:mm-ddd:hh:mm"
@@ -841,6 +845,20 @@ k8s_coprocessor_deps = {
         annotations = {}
       }
     }
+  }
+
+  # ── RDS IAM Database Authentication ─────────────────────────────────────────
+  # Grants rds-db:connect as coprocessor_user to tx-sender, sns-worker and a shared
+  # coprocessor-db-client role, creates client_service_accounts, and publishes
+  # DATABASE_RDS_HOSTNAME and AWS_REGION in coprocessor-config. Logins switch only once
+  # coprocessor_user is granted rds_iam in Postgres.
+  rds_iam_auth = {
+    # Default: true
+    enabled = true
+
+    # Default: coproc-host-listener in eth/polygon/bnb-blockchain, gw-listener in
+    # gw-blockchain, coproc-worker and db-migration in coproc.
+    # client_service_accounts = [{ namespace = "coproc", name = "db-migration" }]
   }
 
   # ── Storage Classes ──────────────────────────────────────────────────────────

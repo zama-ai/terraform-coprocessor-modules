@@ -10,6 +10,8 @@ variables {
   environment                  = "testnet"
   oidc_provider_arn            = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLE"
   rds_client_security_group_id = "sg-0123456789abcdef0"
+  rds_instance_resource_id     = "db-ABCDEFGHIJKLMNOP"
+  rds_instance_hostname        = "mydb.abc.eu-west-1.rds.amazonaws.com"
   kms_key_arn                  = "arn:aws:kms:eu-west-1:123456789012:key/11111111-2222-3333-4444-555555555555"
   s3_bucket_arns               = { coprocessor = "arn:aws:s3:::acme-ciphertexts" }
   k8s = {

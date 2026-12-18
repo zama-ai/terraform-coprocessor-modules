@@ -394,11 +394,15 @@ resource "kubernetes_config_map" "db_admin_config" {
     )
   }
 
-  data = {
+  data = merge({
     RDS_ADMIN_SECRET_ID = var.rds_master_secret_arn
     AWS_KMS_KEY_ID      = var.kms_key_arn
     S3_BUCKET_NAME      = lookup(var.s3_bucket_names, var.k8s.service_accounts.s3_migrate.s3_bucket_key, null)
-  }
+    }, local.rds_iam_enabled ? {
+    # For db-admin jobs that log in as coprocessor_user with an IAM token.
+    DATABASE_RDS_HOSTNAME = var.rds_instance_hostname
+    AWS_REGION            = data.aws_region.current.region
+  } : {})
 
   depends_on = [kubernetes_namespace.this]
 }
@@ -422,7 +426,10 @@ resource "kubernetes_config_map" "coprocessor_config" {
       null,
     )
     S3_BUCKET_NAME = lookup(var.s3_bucket_names, var.k8s.service_accounts.sns_worker.s3_bucket_key, null)
-    }, local.branch_activation_blocks.ethereum != null ? {
+    }, local.rds_iam_enabled ? {
+    DATABASE_RDS_HOSTNAME = var.rds_instance_hostname
+    AWS_REGION            = data.aws_region.current.region
+    } : {}, local.branch_activation_blocks.ethereum != null ? {
     ETH_FHEVM_BRANCH_ACTIVATION_BLOCK = tostring(local.branch_activation_blocks.ethereum)
     } : {}, local.branch_activation_blocks.polygon != null ? {
     POLYGON_FHEVM_BRANCH_ACTIVATION_BLOCK = tostring(local.branch_activation_blocks.polygon)
