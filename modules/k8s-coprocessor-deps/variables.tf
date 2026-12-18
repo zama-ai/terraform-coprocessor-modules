@@ -70,6 +70,12 @@ variable "rds_instance_hostname" {
   default     = null
 }
 
+variable "listener_rds_instance_resource_id" {
+  description = "Resource ID of the listener RDS instance from the listener rds module. Required when k8s.listener_rds_iam_auth.enabled = true; used in the rds-db:connect ARN."
+  type        = string
+  default     = null
+}
+
 # ******************************************************
 #  Module configuration
 # ******************************************************
@@ -182,6 +188,24 @@ variable "k8s" {
         { namespace = "gw-blockchain", name = "gw-listener" },
         { namespace = "coproc", name = "coproc-worker" },
         { namespace = "coproc", name = "db-migration" },
+      ])
+    }), {})
+
+    # RDS IAM database authentication for the dedicated listener database. Grants
+    # rds-db:connect as db_username to the db-admin role and to one shared
+    # listener-db-client role, trusted by client_service_accounts (created here).
+    # Defaults to false, mirroring listener_rds.enabled. Logins switch only once
+    # db_username is granted rds_iam in Postgres, outside Terraform.
+    listener_rds_iam_auth = optional(object({
+      enabled     = optional(bool, false)
+      db_username = optional(string, "listener_user")
+      client_service_accounts = optional(list(object({
+        namespace = string
+        name      = string
+        })), [
+        { namespace = "eth-blockchain", name = "listener" },
+        { namespace = "polygon-blockchain", name = "listener" },
+        { namespace = "bnb-blockchain", name = "listener" },
       ])
     }), {})
 
