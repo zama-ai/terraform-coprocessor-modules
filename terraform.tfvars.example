@@ -1116,6 +1116,21 @@ k8s_coprocessor_deps = {
     # client_service_accounts = [{ namespace = "coproc", name = "db-migration" }]
   }
 
+  # ── Listener RDS IAM Database Authentication ────────────────────────────────
+  # Same for the dedicated listener database: grants rds-db:connect as db_username
+  # to db-admin and a shared listener-db-client role, and creates
+  # client_service_accounts. Logins switch only once db_username is granted rds_iam.
+  listener_rds_iam_auth = {
+    # Default: false
+    enabled = false
+
+    # Default: listener_user
+    # db_username = "listener_user"
+
+    # Default: listener in eth/polygon/bnb-blockchain.
+    # client_service_accounts = [{ namespace = "eth-blockchain", name = "listener" }]
+  }
+
   # ── Storage Classes ──────────────────────────────────────────────────────────
   storage_classes = {
     # Toggle built-in storage classes on/off.

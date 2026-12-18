@@ -762,6 +762,18 @@ variable "k8s_coprocessor_deps" {
       })))
     }), {})
 
+    # Listener RDS IAM database authentication: rds-db:connect as db_username (default
+    # listener_user) for db-admin and a shared listener-db-client role. Off by default.
+    # Null client_service_accounts uses the module default (listener in eth/polygon/bnb-blockchain).
+    listener_rds_iam_auth = optional(object({
+      enabled     = optional(bool, false)
+      db_username = optional(string)
+      client_service_accounts = optional(list(object({
+        namespace = string
+        name      = string
+      })))
+    }), {})
+
     # Storage classes — built-in toggles + custom extras.
     storage_classes = optional(object({
       # gp3: encrypted EBS gp3, WaitForFirstConsumer, set as cluster default.

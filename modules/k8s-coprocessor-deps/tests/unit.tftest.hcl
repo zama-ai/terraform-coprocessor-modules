@@ -1741,3 +1741,108 @@ run "rds_iam_auth_requires_rds_instance_inputs" {
 
   expect_failures = [aws_iam_policy.rds_connect]
 }
+
+# =============================================================================
+#  listener_rds_iam_auth
+# =============================================================================
+
+run "listener_rds_iam_auth_is_disabled_by_default" {
+  command = plan
+
+  variables {
+    k8s = {
+      enabled    = true
+      namespaces = { coproc = {} }
+    }
+  }
+
+  assert {
+    condition     = length(aws_iam_policy.listener_rds_connect) == 0 && length(aws_iam_role.listener_rds_db_client) == 0 && length(kubernetes_service_account.listener_rds_db_client) == 0 && length(aws_iam_role_policy_attachment.listener_rds_connect) == 0
+    error_message = "No listener RDS IAM resources may be created unless k8s.listener_rds_iam_auth.enabled = true."
+  }
+}
+
+run "listener_rds_iam_auth_enabled" {
+  command = plan
+
+  variables {
+    listener_rds_instance_resource_id = "db-LISTENER0000000"
+    k8s = {
+      enabled               = true
+      namespaces            = { coproc = {} }
+      listener_rds_iam_auth = { enabled = true }
+    }
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_policy.listener_rds_connect[0].policy, ":dbuser:db-LISTENER0000000/listener_user")
+    error_message = "The listener connect policy must target listener_user on the listener instance resource ID."
+  }
+
+  assert {
+    condition     = aws_iam_role.listener_rds_db_client[0].name == "listener-db-client-acme-testnet"
+    error_message = "The listener client role must be named listener-db-client-<partner_name>-<environment>."
+  }
+
+  assert {
+    condition = toset(keys(kubernetes_service_account.listener_rds_db_client)) == toset([
+      "eth-blockchain/listener", "polygon-blockchain/listener", "bnb-blockchain/listener",
+    ])
+    error_message = "The default listener client ServiceAccounts must be created."
+  }
+
+  assert {
+    condition     = toset(keys(aws_iam_role_policy_attachment.listener_rds_connect)) == toset(["db-admin"])
+    error_message = "The listener connect policy must be attached to the db-admin role only."
+  }
+
+  assert {
+    condition     = !strcontains(aws_iam_policy.rds_connect[0].policy, "db-LISTENER0000000")
+    error_message = "The coprocessor connect policy must not reach the listener database."
+  }
+}
+
+run "listener_rds_iam_auth_custom_user_and_service_accounts" {
+  command = plan
+
+  variables {
+    listener_rds_instance_resource_id = "db-LISTENER0000000"
+    k8s = {
+      enabled      = true
+      rds_iam_auth = { enabled = false }
+      listener_rds_iam_auth = {
+        enabled                 = true
+        db_username             = "listener_app"
+        client_service_accounts = [{ namespace = "eth-blockchain", name = "eth-listener" }]
+      }
+    }
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_policy.listener_rds_connect[0].policy, ":dbuser:db-LISTENER0000000/listener_app")
+    error_message = "The listener connect policy must target the configured db_username."
+  }
+
+  assert {
+    condition     = toset(keys(kubernetes_service_account.listener_rds_db_client)) == toset(["eth-blockchain/eth-listener"])
+    error_message = "Only the configured listener client ServiceAccounts must be created."
+  }
+
+  assert {
+    condition     = length(aws_iam_policy.rds_connect) == 0
+    error_message = "Disabling rds_iam_auth must not affect listener_rds_iam_auth."
+  }
+}
+
+run "listener_rds_iam_auth_requires_listener_rds_instance_resource_id" {
+  command = plan
+
+  variables {
+    k8s = {
+      enabled               = true
+      listener_rds_iam_auth = { enabled = true }
+    }
+  }
+
+  expect_failures = [aws_iam_policy.listener_rds_connect]
+}
