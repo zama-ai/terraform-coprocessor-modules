@@ -19,6 +19,7 @@ jobs:
       matrix:
         dir:
           - .
+          - modules/coprocessor-proxy-exposure
           - modules/eks
           - modules/k8s-coprocessor-deps
           - modules/k8s-system-charts
