@@ -275,6 +275,8 @@ module "k8s_coprocessor_deps" {
   listener_rds_master_secret_arn        = module.listener_rds.rds_master_secret_arn
   rds_client_security_group_id          = module.rds.rds_client_security_group_id
   listener_rds_client_security_group_id = module.listener_rds.rds_client_security_group_id
+  rds_instance_resource_id              = module.rds.db_instance_resource_id
+  rds_instance_hostname                 = module.rds.db_instance_address
   s3_bucket_arns                        = module.s3.bucket_arns
   s3_bucket_names                       = module.s3.bucket_names
   kms_key_arn                           = module.kms.key_arn
