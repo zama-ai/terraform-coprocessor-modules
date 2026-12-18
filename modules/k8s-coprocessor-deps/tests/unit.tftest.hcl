@@ -24,6 +24,8 @@ variables {
   environment                  = "testnet"
   oidc_provider_arn            = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLE1234567890"
   rds_client_security_group_id = "sg-0123456789abcdef0"
+  rds_instance_resource_id     = "db-ABCDEFGHIJKLMNOP"
+  rds_instance_hostname        = "mydb.abc.eu-west-1.rds.amazonaws.com"
   kms_key_arn                  = "arn:aws:kms:eu-west-1:123456789012:key/11111111-2222-3333-4444-555555555555"
 }
 
@@ -1651,4 +1653,91 @@ run "externalname_only_creates_nothing_else" {
     ])
     error_message = "An ExternalName-only deployment must create nothing but the Service."
   }
+}
+
+# =============================================================================
+#  rds_iam_auth
+# =============================================================================
+
+run "rds_iam_auth_can_be_disabled" {
+  command = plan
+
+  variables {
+    k8s = {
+      enabled      = true
+      namespaces   = { coproc = {} }
+      rds_iam_auth = { enabled = false }
+    }
+  }
+
+  assert {
+    condition     = length(aws_iam_policy.rds_connect) == 0 && length(aws_iam_role.rds_db_client) == 0 && length(kubernetes_service_account.rds_db_client) == 0 && length(aws_iam_role_policy_attachment.rds_connect) == 0
+    error_message = "No RDS IAM resources may be created when k8s.rds_iam_auth.enabled = false."
+  }
+
+  assert {
+    condition     = length(setintersection(keys(kubernetes_config_map.coprocessor_config["coproc"].data), ["DATABASE_RDS_HOSTNAME", "AWS_REGION"])) == 0
+    error_message = "DATABASE_RDS_HOSTNAME and AWS_REGION must not be published when k8s.rds_iam_auth.enabled = false."
+  }
+}
+
+run "rds_iam_auth_is_enabled_by_default" {
+  command = plan
+
+  variables {
+    k8s = {
+      enabled    = true
+      namespaces = { coproc = {} }
+    }
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_policy.rds_connect[0].policy, ":dbuser:db-ABCDEFGHIJKLMNOP/coprocessor_user")
+    error_message = "The connect policy must target coprocessor_user on the instance resource ID."
+  }
+
+  assert {
+    condition     = aws_iam_role.rds_db_client[0].name == "coprocessor-db-client-acme-testnet"
+    error_message = "The shared client role must be named coprocessor-db-client-<partner_name>-<environment>."
+  }
+
+  assert {
+    condition = toset(keys(kubernetes_service_account.rds_db_client)) == toset([
+      "eth-blockchain/coproc-host-listener", "polygon-blockchain/coproc-host-listener", "bnb-blockchain/coproc-host-listener",
+      "gw-blockchain/gw-listener", "coproc/coproc-worker", "coproc/db-migration",
+    ])
+    error_message = "The default client ServiceAccounts must be created."
+  }
+
+  assert {
+    condition     = toset(keys(aws_iam_role_policy_attachment.rds_connect)) == toset(["tx-sender", "sns-worker", "db-admin"])
+    error_message = "The connect policy must be attached to the tx-sender, sns-worker and db-admin roles."
+  }
+
+  assert {
+    condition     = kubernetes_config_map.coprocessor_config["coproc"].data["DATABASE_RDS_HOSTNAME"] == "mydb.abc.eu-west-1.rds.amazonaws.com"
+    error_message = "DATABASE_RDS_HOSTNAME must be the raw RDS hostname."
+  }
+
+  assert {
+    condition     = kubernetes_config_map.db_admin_config[0].data["DATABASE_RDS_HOSTNAME"] == "mydb.abc.eu-west-1.rds.amazonaws.com" && contains(keys(kubernetes_config_map.db_admin_config[0].data), "AWS_REGION")
+    error_message = "db-admin-config must publish DATABASE_RDS_HOSTNAME and AWS_REGION for db-admin IAM logins."
+  }
+
+  assert {
+    condition     = contains(keys(kubernetes_config_map.coprocessor_config["coproc"].data), "AWS_REGION")
+    error_message = "AWS_REGION must be published for the IAM token region."
+  }
+}
+
+run "rds_iam_auth_requires_rds_instance_inputs" {
+  command = plan
+
+  variables {
+    rds_instance_resource_id = null
+    rds_instance_hostname    = null
+    k8s                      = { enabled = true }
+  }
+
+  expect_failures = [aws_iam_policy.rds_connect]
 }
