@@ -62,6 +62,16 @@ output "rds_master_secret_arn" {
   value       = module.coprocessor.rds_master_secret_arn
 }
 
+output "listener_rds_address" {
+  description = "Native Listener RDS hostname for TLS verification."
+  value       = module.coprocessor.listener_rds_db_instance_address
+}
+
+output "listener_rds_port" {
+  description = "Listener database port."
+  value       = module.coprocessor.listener_rds_db_instance_port
+}
+
 # ******************************************************
 #  ElastiCache
 # ******************************************************

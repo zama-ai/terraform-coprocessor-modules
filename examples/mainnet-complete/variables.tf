@@ -46,6 +46,27 @@ variable "listener_rds" {
   default     = { enabled = false }
 }
 
+variable "listener_broker_token" {
+  description = "Static AUTH token for the draft Listener stack. Inject securely; Terraform retains it in state."
+  type        = string
+  sensitive   = true
+  default     = null
+
+  validation {
+    condition = !(try(var.listener_rds.enabled, false) && try(var.elasticache.enabled, false)) || (
+      try(var.elasticache.transit_encryption_enabled, true) &&
+      try(length(trimspace(var.listener_broker_token != null ? var.listener_broker_token : var.elasticache.auth_token)) >= 16, false)
+    )
+    error_message = "The Listener broker requires TLS and a non-empty AUTH token of at least 16 characters."
+  }
+}
+
+variable "elasticache" {
+  description = "ElastiCache (Valkey/Redis) configuration. See root module variables.tf for full schema."
+  type        = any
+  default     = { enabled = false }
+}
+
 variable "s3" {
   description = "S3 bucket configuration. See root module variables.tf for full schema."
   type        = any

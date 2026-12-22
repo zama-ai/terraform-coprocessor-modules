@@ -717,30 +717,65 @@ run "listener_rds_rejects_null_db_name" {
 # module rather than failing loudly. These runs pin both blocks in place.
 # =============================================================================
 
+run "listener_subnet_ingress_preserved_by_default" {
+  command = plan
+
+  variables {
+    networking = {
+      enabled = false
+      vpc     = { cidr = "10.0.0.0/16", availability_zones = ["eu-west-1a", "eu-west-1b"] }
+      existing_vpc = {
+        vpc_id                     = "vpc-00000000000000000"
+        private_subnet_ids         = ["subnet-aaaaaaaaaaaaaaaa1", "subnet-aaaaaaaaaaaaaaaa2"]
+        private_subnet_cidr_blocks = ["10.0.0.0/20", "10.0.16.0/20"]
+      }
+    }
+    listener_rds = { enabled = true, db_name = "listener", monitoring_interval = 0, create_monitoring_role = false }
+  }
+
+  assert {
+    condition     = toset(local.listener_private_subnet_cidr_blocks) == toset(["10.0.0.0/20", "10.0.16.0/20"])
+    error_message = "Existing Listener callers must keep their private subnet CIDRs."
+  }
+}
+
 run "listener_rds_client_policy_is_reachable_from_root" {
   command = plan
 
   variables {
+    networking = {
+      enabled = false
+      vpc     = { cidr = "10.0.0.0/16", availability_zones = ["eu-west-1a", "eu-west-1b"] }
+      existing_vpc = {
+        vpc_id                     = "vpc-00000000000000000"
+        private_subnet_ids         = ["subnet-aaaaaaaaaaaaaaaa1", "subnet-aaaaaaaaaaaaaaaa2"]
+        private_subnet_cidr_blocks = ["10.0.0.0/20", "10.0.16.0/20"]
+      }
+    }
     rds          = { enabled = true, db_name = "coprocessor", monitoring_interval = 0, create_monitoring_role = false }
-    listener_rds = { enabled = true, db_name = "listener", monitoring_interval = 0, create_monitoring_role = false }
+    listener_rds = { enabled = true, db_name = "listener", allow_private_subnet_ingress = false, monitoring_interval = 0, create_monitoring_role = false }
 
     k8s_coprocessor_deps = {
       enabled = true
       security_group_policies = {
         listener_rds_client = {
           enabled    = true
-          namespaces = ["eth-blockchain"]
+          namespaces = ["eth-blockchain", "polygon-blockchain", "bnb-blockchain", "coproc-admin"]
         }
       }
     }
   }
 
   assert {
-    condition = contains(
-      keys(module.k8s_coprocessor_deps.security_group_policy_names),
-      "listener-rds-client-eth-blockchain",
-    )
-    error_message = "listener_rds_client SecurityGroupPolicy must be enableable through the root module."
+    condition     = length(local.listener_private_subnet_cidr_blocks) == 0 && length(local.all_private_subnet_cidr_blocks) == 2
+    error_message = "Only the Listener must opt out of subnet ingress."
+  }
+
+  assert {
+    condition = toset([
+      for key in keys(module.k8s_coprocessor_deps.security_group_policy_names) : key if startswith(key, "listener-rds-client-")
+    ]) == toset([for ns in ["eth-blockchain", "polygon-blockchain", "bnb-blockchain", "coproc-admin"] : "listener-rds-client-${ns}"])
+    error_message = "Only host chains and coproc-admin should receive Listener client policies."
   }
 }
 

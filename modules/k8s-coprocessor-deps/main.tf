@@ -226,7 +226,7 @@ locals {
   } : {}
 
   # Same expansion for the dedicated listener database. A separate SG under a
-  # separate label: a pod reaches only the database whose label it carries.
+  # separate label selects the client SG independently of CIDR ingress.
   listener_rds_client_policies = (
     var.k8s.enabled
     && var.k8s.security_group_policies.listener_rds_client.enabled

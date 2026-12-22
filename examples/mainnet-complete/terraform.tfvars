@@ -121,9 +121,14 @@ k8s_coprocessor_deps = {
 
   security_group_policies = {
     rds_client = { enabled = true }
+    listener_rds_client = {
+      enabled    = false
+      namespaces = ["eth-blockchain", "polygon-blockchain", "bnb-blockchain", "coproc-admin"]
+    }
   }
 
   external_name_services = {
+    listener-database    = { enabled = false, namespace = "coproc" }
     coprocessor-database = { enabled = true }
   }
 }
@@ -160,4 +165,31 @@ k8s_system_charts = {
 # =============================================================================
 kms = {
   enabled = true
+}
+
+# Listener v2 draft: opt in to all four entries together (including
+# listener_rds_client and listener-database above). Requires pod SG support.
+listener_rds = {
+  enabled                      = false
+  db_name                      = "listener"
+  allow_private_subnet_ingress = false
+  multi_az                     = true
+  backup_retention_period      = 30
+  parameters                   = [{ name = "rds.force_ssl", value = "1" }]
+}
+
+# New cache only. Supply listener_broker_token via a protected input, not here.
+# Requires approval for token storage in encrypted Terraform state.
+elasticache = {
+  enabled                    = false
+  engine                     = "valkey"
+  engine_version             = "7.2"
+  node_type                  = "cache.r6gd.xlarge"
+  data_tiering_enabled       = true
+  num_cache_clusters         = 3
+  multi_az_enabled           = true
+  automatic_failover_enabled = true
+  at_rest_encryption_enabled = true
+  transit_encryption_enabled = true
+  snapshot_retention_limit   = 7
 }

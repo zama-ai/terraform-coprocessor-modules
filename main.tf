@@ -33,14 +33,11 @@ locals {
   additional_subnet_ids         = var.networking.enabled && var.networking.additional_subnets.enabled ? module.networking[0].additional_subnet_ids : []
   additional_subnet_cidr_blocks = var.networking.enabled && var.networking.additional_subnets.enabled ? module.networking[0].additional_subnet_cidr_blocks : []
 
-  # Data services are reachable from both the base private subnets and any
-  # additional private subnets used by EKS node groups or Karpenter.
-  all_private_subnet_cidr_blocks = concat(local.private_subnet_cidr_blocks, local.additional_subnet_cidr_blocks)
+  all_private_subnet_cidr_blocks      = concat(local.private_subnet_cidr_blocks, local.additional_subnet_cidr_blocks)
+  listener_private_subnet_cidr_blocks = var.listener_rds.allow_private_subnet_ingress ? local.all_private_subnet_cidr_blocks : []
 
-  # Pod-side client SGs, one per database. Each database has its own client SG
-  # and its own SecurityGroupPolicy pod label, so a pod reaches only the database
-  # whose label it carries. Keys are driven by the enabled flags alone, so they
-  # are known at plan time and can drive for_each.
+  # Separate pod-side SGs per database. CIDR rules can grant access independently.
+  # Enabled flags keep for_each keys known at plan time.
   rds_client_security_group_ids = merge(
     var.rds.enabled ? { coprocessor = module.rds.rds_client_security_group_id } : {},
     var.listener_rds.enabled ? { listener = module.listener_rds.rds_client_security_group_id } : {},
@@ -120,8 +117,7 @@ module "rds" {
 # ******************************************************
 # Dedicated instance for the listener component. It gets its own client and
 # server SGs (listener-client / listener-server, named from listener_rds.db_name)
-# and its own SecurityGroupPolicy pod label, so only pods labelled for the
-# listener can reach it — coprocessor pods cannot, and vice versa.
+# and a separate SecurityGroupPolicy label. CIDR rules bypass pod selection.
 module "listener_rds" {
   source = "./modules/rds"
 
@@ -130,7 +126,7 @@ module "listener_rds" {
 
   vpc_id                     = local.vpc_id
   private_subnet_ids         = local.private_subnet_ids
-  private_subnet_cidr_blocks = local.all_private_subnet_cidr_blocks
+  private_subnet_cidr_blocks = local.listener_private_subnet_cidr_blocks
 
   rds = var.listener_rds
 }
