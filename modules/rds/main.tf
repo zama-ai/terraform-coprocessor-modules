@@ -18,6 +18,17 @@ locals {
   # Upstream terraform-aws-modules/rds requires a non-null monitoring_role_name
   # when create_monitoring_role = true. Compute a stable default when not overridden.
   monitoring_role_name = coalesce(var.rds.monitoring_role_name, "${local.identifier}-monitoring")
+
+  # Connection logging is added to the caller's parameters unless they set
+  # the same parameter themselves.
+  log_parameters = var.rds.log_connections ? [
+    { name = "log_connections", value = "1" },
+    { name = "log_disconnections", value = "1" },
+  ] : []
+  parameters = concat(
+    var.rds.parameters,
+    [for p in local.log_parameters : p if !contains(var.rds.parameters[*].name, p.name)]
+  )
 }
 
 # ***************************************
@@ -113,7 +124,7 @@ module "rds_instance" {
   max_allocated_storage = var.rds.max_allocated_storage
   multi_az              = var.rds.multi_az
   port                  = var.rds.port
-  parameters            = var.rds.parameters
+  parameters            = local.parameters
 
   db_name  = var.rds.db_name
   username = var.rds.username
@@ -134,6 +145,10 @@ module "rds_instance" {
   create_monitoring_role = var.rds.create_monitoring_role
   monitoring_role_name   = local.monitoring_role_name
   monitoring_role_arn    = var.rds.existing_monitoring_role_arn
+
+  enabled_cloudwatch_logs_exports        = var.rds.cloudwatch_logs_exports
+  create_cloudwatch_log_group            = length(var.rds.cloudwatch_logs_exports) > 0
+  cloudwatch_log_group_retention_in_days = var.rds.cloudwatch_log_retention_days
 
   create_db_subnet_group = true
   subnet_ids             = var.private_subnet_ids

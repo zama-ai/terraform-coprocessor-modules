@@ -46,6 +46,10 @@ variable "cluster" {
     enable_irsa                      = optional(bool, true)
     enable_creator_admin_permissions = optional(bool, true) # grants the Terraform caller admin access
     admin_role_arns                  = optional(list(string), [])
+
+    # Control-plane logs, kept in the /aws/eks/<cluster>/cluster log group
+    enabled_log_types  = optional(list(string), ["audit", "api", "authenticator"])
+    log_retention_days = optional(number, 365)
   })
   default = {}
 

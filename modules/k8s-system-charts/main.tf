@@ -119,6 +119,16 @@ locals {
           tag: ${var.defaults.k8s_monitoring.alloy_image_tag}
           pullSecrets:
             - name: registry-credentials
+      # One replica, so each Kubernetes event is sent once (clusterEvents).
+      alloy-singleton:
+        presets:
+          - singleton
+        image:
+          registry: hub.zama.org
+          repository: zama-protocol/zama.ai/grafana-alloy
+          tag: ${var.defaults.k8s_monitoring.alloy_image_tag}
+          pullSecrets:
+            - name: registry-credentials
 
     telemetryServices:
       kube-state-metrics:
@@ -184,6 +194,12 @@ locals {
         - eth-blockchain
         - polygon-blockchain
         - bnb-blockchain
+
+    # Kubernetes events from all namespaces (pod starts and kills, scheduling,
+    # image pulls), so short-lived or unexpected pods leave a trace in Loki.
+    clusterEvents:
+      enabled: true
+      collector: alloy-singleton
 
     applicationObservability:
       enabled: true

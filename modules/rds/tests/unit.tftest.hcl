@@ -367,3 +367,82 @@ run "password_rotation_skipped_when_explicit_password_set" {
     error_message = "RDS instance must plan without rotation when an explicit password_wo is provided."
   }
 }
+
+# =============================================================================
+#  Logs
+# =============================================================================
+
+run "logs_exported_and_connections_logged_by_default" {
+  command = plan
+
+  variables {
+    rds = {
+      enabled                = true
+      db_name                = "coprocessor"
+      monitoring_interval    = 0
+      create_monitoring_role = false
+    }
+  }
+
+  assert {
+    condition     = toset(keys(module.rds_instance[0].db_instance_cloudwatch_log_groups)) == toset(["postgresql", "upgrade"])
+    error_message = "postgresql and upgrade logs must be exported to CloudWatch log groups by default."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["rds.force_ssl", "log_connections", "log_disconnections"] :
+      contains(local.parameters[*].name, name)
+    ])
+    error_message = "Connection logging must be added on top of the default parameters."
+  }
+}
+
+run "caller_parameter_overrides_connection_logging" {
+  command = plan
+
+  variables {
+    rds = {
+      enabled                = true
+      db_name                = "coprocessor"
+      monitoring_interval    = 0
+      create_monitoring_role = false
+      parameters             = [{ name = "log_connections", value = "0" }]
+    }
+  }
+
+  assert {
+    condition     = [for p in local.parameters : p.value if p.name == "log_connections"] == ["0"]
+    error_message = "A caller-supplied log_connections must win over the module default, without a duplicate entry."
+  }
+
+  assert {
+    condition     = contains(local.parameters[*].name, "log_disconnections")
+    error_message = "log_disconnections must still be added when only log_connections is overridden."
+  }
+}
+
+run "logs_can_be_disabled" {
+  command = plan
+
+  variables {
+    rds = {
+      enabled                 = true
+      db_name                 = "coprocessor"
+      monitoring_interval     = 0
+      create_monitoring_role  = false
+      cloudwatch_logs_exports = []
+      log_connections         = false
+    }
+  }
+
+  assert {
+    condition     = length(module.rds_instance[0].db_instance_cloudwatch_log_groups) == 0
+    error_message = "No CloudWatch log groups must be created when cloudwatch_logs_exports is empty."
+  }
+
+  assert {
+    condition     = local.parameters[*].name == ["rds.force_ssl"]
+    error_message = "Only the caller's parameters must be set when log_connections = false."
+  }
+}

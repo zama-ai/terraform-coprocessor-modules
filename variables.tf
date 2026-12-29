@@ -54,9 +54,11 @@ variable "networking" {
       private_subnet_cidr_mask = optional(number, 20)
       public_subnet_cidr_mask  = optional(number, 20)
 
-      # Flow logs
-      flow_log_enabled         = optional(bool, false)
-      flow_log_destination_arn = optional(string, null)
+      # Flow logs: sent to a CloudWatch log group created by this module, or to
+      # the S3 bucket in flow_log_destination_arn when set.
+      flow_log_enabled                   = optional(bool, true)
+      flow_log_destination_arn           = optional(string, null)
+      flow_log_cloudwatch_retention_days = optional(number, 365)
     }), null)
 
     additional_subnets = optional(object({
@@ -126,6 +128,10 @@ variable "eks" {
       enable_irsa                      = optional(bool, true)
       enable_creator_admin_permissions = optional(bool, true) # grants the Terraform caller admin access
       admin_role_arns                  = optional(list(string), [])
+
+      # Control-plane logs, kept in the /aws/eks/<cluster>/cluster log group
+      enabled_log_types  = optional(list(string), ["audit", "api", "authenticator"])
+      log_retention_days = optional(number, 365)
     }), {})
 
     addons = optional(object({
@@ -305,6 +311,14 @@ variable "rds" {
     create_monitoring_role       = optional(bool, true)
     monitoring_role_name         = optional(string, null)
     existing_monitoring_role_arn = optional(string, null)
+
+    # Logs
+    # Engine logs exported to CloudWatch log groups created by this module.
+    # log_connections adds log_connections and log_disconnections to the
+    # parameter group; an entry with the same name in `parameters` wins.
+    cloudwatch_logs_exports       = optional(list(string), ["postgresql", "upgrade"])
+    cloudwatch_log_retention_days = optional(number, 365)
+    log_connections               = optional(bool, true)
 
     # Parameters
     # NOTE: rds.force_ssl = 0 is a temporary workaround for binary issues with
