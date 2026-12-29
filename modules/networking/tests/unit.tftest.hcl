@@ -1,4 +1,19 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  # Flow logs to CloudWatch (the default) create an IAM role whose policy
+  # must be valid JSON.
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
+  }
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:eu-west-1:123456789012:log-group:mock" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/mock" }
+  }
+}
 
 # Shared defaults across all runs.
 # Explicit availability_zones bypass data.aws_availability_zones so the mock
@@ -313,5 +328,71 @@ run "additional_subnets_az_override_creates_one_subnet_in_listed_az" {
   assert {
     condition     = aws_subnet.additional[0].availability_zone == "eu-west-1c"
     error_message = "Additional subnet must be placed in the override-listed AZ, not the VPC's main AZs."
+  }
+}
+
+# =============================================================================
+#  Flow logs
+# =============================================================================
+
+run "flow_logs_to_cloudwatch_by_default" {
+  command = apply
+
+  assert {
+    condition     = module.vpc.vpc_flow_log_id != null
+    error_message = "A VPC flow log must be created by default."
+  }
+
+  assert {
+    condition     = module.vpc.vpc_flow_log_destination_type == "cloud-watch-logs"
+    error_message = "Flow logs must go to CloudWatch when no destination ARN is set."
+  }
+
+  assert {
+    condition     = module.vpc.vpc_flow_log_cloudwatch_iam_role_arn != null && module.vpc.vpc_flow_log_cloudwatch_iam_role_arn != ""
+    error_message = "The module must create the IAM role that delivers flow logs to CloudWatch."
+  }
+}
+
+run "flow_logs_to_s3_when_destination_arn_set" {
+  command = apply
+
+  variables {
+    vpc = {
+      cidr                     = "10.0.0.0/16"
+      availability_zones       = ["eu-west-1a", "eu-west-1b"]
+      private_subnet_cidr_mask = 24
+      public_subnet_cidr_mask  = 24
+      flow_log_destination_arn = "arn:aws:s3:::acme-flow-logs"
+    }
+  }
+
+  assert {
+    condition     = module.vpc.vpc_flow_log_destination_type == "s3"
+    error_message = "Flow logs must go to S3 when a destination ARN is set."
+  }
+
+  assert {
+    condition     = module.vpc.vpc_flow_log_destination_arn == "arn:aws:s3:::acme-flow-logs"
+    error_message = "Flow logs must use the given S3 destination ARN."
+  }
+}
+
+run "flow_logs_disabled" {
+  command = apply
+
+  variables {
+    vpc = {
+      cidr                     = "10.0.0.0/16"
+      availability_zones       = ["eu-west-1a", "eu-west-1b"]
+      private_subnet_cidr_mask = 24
+      public_subnet_cidr_mask  = 24
+      flow_log_enabled         = false
+    }
+  }
+
+  assert {
+    condition     = module.vpc.vpc_flow_log_id == null
+    error_message = "No VPC flow log must be created when flow_log_enabled = false."
   }
 }

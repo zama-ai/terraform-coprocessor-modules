@@ -72,6 +72,14 @@ variable "rds" {
     monitoring_role_name         = optional(string, null)
     existing_monitoring_role_arn = optional(string, null)
 
+    # Logs
+    # Engine logs exported to CloudWatch log groups created by this module.
+    # log_connections adds log_connections and log_disconnections to the
+    # parameter group; an entry with the same name in `parameters` wins.
+    cloudwatch_logs_exports       = optional(list(string), ["postgresql", "upgrade"])
+    cloudwatch_log_retention_days = optional(number, 365)
+    log_connections               = optional(bool, true)
+
     # Parameters
     # NOTE: rds.force_ssl = 0 is a temporary workaround for binary issues with
     # SSL connections; remove once resolved.

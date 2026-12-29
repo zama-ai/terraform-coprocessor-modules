@@ -11,6 +11,8 @@ locals {
 
   vpc_cidr_prefix = parseint(split("/", var.vpc.cidr)[1], 10)
 
+  flow_log_to_s3 = var.vpc.flow_log_destination_arn != null
+
   private_newbits    = var.vpc.private_subnet_cidr_mask - local.vpc_cidr_prefix
   public_newbits     = var.vpc.public_subnet_cidr_mask - local.vpc_cidr_prefix
   additional_newbits = var.additional_subnets.enabled ? var.additional_subnets.cidr_mask - local.vpc_cidr_prefix : 4
@@ -75,9 +77,12 @@ module "vpc" {
   one_nat_gateway_per_az = !var.vpc.single_nat_gateway
   create_egress_only_igw = true
 
-  enable_flow_log           = var.vpc.flow_log_enabled
-  flow_log_destination_type = var.vpc.flow_log_enabled ? "s3" : null
-  flow_log_destination_arn  = var.vpc.flow_log_enabled ? var.vpc.flow_log_destination_arn : null
+  enable_flow_log                                 = var.vpc.flow_log_enabled
+  flow_log_destination_type                       = local.flow_log_to_s3 ? "s3" : "cloud-watch-logs"
+  flow_log_destination_arn                        = local.flow_log_to_s3 ? var.vpc.flow_log_destination_arn : ""
+  create_flow_log_cloudwatch_log_group            = true # ignored upstream when the destination is S3
+  create_flow_log_cloudwatch_iam_role             = true
+  flow_log_cloudwatch_log_group_retention_in_days = var.vpc.flow_log_cloudwatch_retention_days
 
   enable_dns_hostnames = true
   enable_dns_support   = true

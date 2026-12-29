@@ -20,9 +20,11 @@ variable "vpc" {
     private_subnet_cidr_mask = optional(number, 20)
     public_subnet_cidr_mask  = optional(number, 20)
 
-    # Flow logs
-    flow_log_enabled         = optional(bool, false)
-    flow_log_destination_arn = optional(string, null)
+    # Flow logs: sent to a CloudWatch log group created by this module, or to
+    # the S3 bucket in flow_log_destination_arn when set.
+    flow_log_enabled                   = optional(bool, true)
+    flow_log_destination_arn           = optional(string, null)
+    flow_log_cloudwatch_retention_days = optional(number, 365)
   })
   default = null
 }

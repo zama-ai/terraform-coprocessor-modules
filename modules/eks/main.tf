@@ -99,6 +99,9 @@ module "eks" {
   enable_cluster_creator_admin_permissions = var.cluster.enable_creator_admin_permissions
   enable_irsa                              = var.cluster.enable_irsa
 
+  enabled_log_types                      = var.cluster.enabled_log_types
+  cloudwatch_log_group_retention_in_days = var.cluster.log_retention_days
+
   addons = local.merged_addons
 
   iam_role_additional_policies = {

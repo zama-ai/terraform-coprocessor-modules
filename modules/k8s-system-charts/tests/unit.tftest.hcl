@@ -780,3 +780,34 @@ run "bnb_monitoring_discovers_metrics_probes_and_logs" {
     error_message = "Pod logs must be read from the start of each file, so Job logs are complete."
   }
 }
+
+# =============================================================================
+#  Built-in defaults — Kubernetes cluster events
+# =============================================================================
+
+run "defaults_k8s_monitoring_collects_cluster_events_on_singleton" {
+  command = plan
+
+  variables {
+    defaults = {
+      karpenter_nodepools      = { enabled = false }
+      prometheus_operator_crds = { enabled = false }
+      metrics_server           = { enabled = false }
+      karpenter                = { enabled = false }
+      k8s_monitoring           = { enabled = true }
+    }
+  }
+
+  assert {
+    condition = (
+      yamldecode(helm_release.apps["k8s-monitoring"].values[0]).clusterEvents.enabled == true &&
+      yamldecode(helm_release.apps["k8s-monitoring"].values[0]).clusterEvents.collector == "alloy-singleton"
+    )
+    error_message = "Cluster events must be enabled and assigned to the alloy-singleton collector."
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.apps["k8s-monitoring"].values[0]).collectors["alloy-singleton"].presets == ["singleton"]
+    error_message = "The alloy-singleton collector must use the chart's singleton preset."
+  }
+}
